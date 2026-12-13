@@ -1,0 +1,43 @@
+name: Build organic hero v1
+
+on:
+  pull_request:
+    paths:
+      - "character-studio/blender/build_hero_v2.py"
+      - ".github/workflows/hero-organic-v1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl xz-utils libx11-6 libxi6 libxrender1 libxfixes3 libxkbcommon0 libsm6 libgl1 libegl1
+      - name: Install Blender 4.2
+        run: |
+          curl -L --fail --retry 3 https://download.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz -o /tmp/blender.tar.xz
+          tar -xf /tmp/blender.tar.xz -C /tmp
+          echo "/tmp/blender-4.2.0-linux-x64" >> "$GITHUB_PATH"
+          /tmp/blender-4.2.0-linux-x64/blender --version
+      - name: Generate hero
+        run: |
+          blender -b --python character-studio/blender/build_hero_v2.py
+          test -s character-studio/output_v2/hero_v2.glb
+          test -s character-studio/output_v2/hero_v2.blend
+          test -s character-studio/output_v2/hero_v2_front.png
+          test -s character-studio/output_v2/hero_v2_side.png
+          test -s character-studio/output_v2/hero_v2_back.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hero-organic-v1-review
+          path: character-studio/output_v2/
+          if-no-files-found: warn
+          retention-days: 14
