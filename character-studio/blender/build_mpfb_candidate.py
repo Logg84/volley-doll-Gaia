@@ -641,7 +641,7 @@ bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=28,
     location=(0, head_center.y + head_radius * 0.48, head_center.z - head_height * 0.28))
 back_hair = bpy.context.object
 back_hair.name = "VD_Hair_BackMass"
-back_hair.scale = (head_radius * 0.94, head_radius * 0.82, head_height * 0.78)
+back_hair.scale = (head_radius * 1.08, head_radius * 1.45, head_height * 0.92)
 bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
 back_hair.data.materials.append(hair_mat)
 for p in back_hair.data.polygons: p.use_smooth = True
@@ -695,18 +695,18 @@ shoulder_z = rig.data.bones["spine_02"].tail_local.z if "spine_02" in rig.data.b
 jersey_bottom = neck_z - 0.34
 jersey_top = neck_z - 0.035
 ring_shell("VD_Jersey_3D", [
-    (jersey_bottom, 0.145, 0.090, 0.0),
-    (jersey_bottom+0.035, 0.151, 0.091, 0.0),
-    (jersey_bottom+0.12, 0.137, 0.082, 0.0),
-    (jersey_bottom+0.22, 0.160, 0.094, 0.0),
-    (jersey_top-0.025, 0.178, 0.095, 0.0),
-    (jersey_top, 0.125, 0.078, 0.0),
+    (jersey_bottom, 0.145, 0.145, -0.105),
+    (jersey_bottom+0.035, 0.151, 0.150, -0.105),
+    (jersey_bottom+0.12, 0.137, 0.145, -0.105),
+    (jersey_bottom+0.22, 0.160, 0.165, -0.105),
+    (jersey_top-0.025, 0.178, 0.160, -0.105),
+    (jersey_top, 0.125, 0.130, -0.105),
 ], human.data.materials[1], spine)
 
 # Bordino oro sul fondo della maglia: una fascia sottile, non una texture piatta.
 ring_shell("VD_Jersey_Hem", [
-    (jersey_bottom-0.004, 0.152, 0.092, 0.0),
-    (jersey_bottom+0.009, 0.153, 0.093, 0.0),
+    (jersey_bottom-0.004, 0.152, 0.148, -0.105),
+    (jersey_bottom+0.009, 0.153, 0.149, -0.105),
 ], trim_mat, spine)
 
 # Pantaloncini aderenti con due aperture gamba e cintura; i due pannelli
@@ -715,23 +715,17 @@ pelvis = "pelvis" if "pelvis" in rig.data.bones else "spine_01"
 hip_z = rig.data.bones[pelvis].head_local.z
 short_objects = []
 for side in (-1, 1):
+    thigh_bone = "thigh_l" if side < 0 else "thigh_r"
     cx = side * 0.075
-    sections = [(hip_z+0.025, 0.083, 0.073, 0.0),
-                (hip_z-0.035, 0.088, 0.078, 0.0),
-                (hip_z-0.115, 0.082, 0.074, 0.0)]
-    # pannello a mezzo guscio attorno alla singola coscia
-    verts, faces, seg = [], [], 28
-    for z, rx, ry, cy in sections:
-        for j in range(seg):
-            a = (j/ (seg-1) - 0.5) * math.pi
-            verts.append((cx + rx*math.sin(a), cy - ry*math.cos(a), z))
-    for k in range(len(sections)-1):
-        for j in range(seg-1):
-            a=k*seg+j; faces.append((a,a+1,a+1+seg,a+seg))
-    short_objects.append(add_weighted_mesh(f"VD_Shorts_{side}", verts, faces, short_mat, pelvis))
+    # Due gusci completi, uno per coscia: davanti e dietro restano coperti.
+    short_objects.append(ring_shell(f"VD_Shorts_{side}", [
+        (hip_z+0.025, 0.083, 0.145, -0.105),
+        (hip_z-0.035, 0.088, 0.148, -0.105),
+        (hip_z-0.115, 0.082, 0.140, -0.105),
+    ], short_mat, pelvis))
 ring_shell("VD_Shorts_Waistband", [
-    (hip_z+0.005, 0.153, 0.091, 0.0),
-    (hip_z+0.025, 0.154, 0.092, 0.0),
+    (hip_z+0.005, 0.153, 0.150, -0.105),
+    (hip_z+0.025, 0.154, 0.151, -0.105),
 ], trim_mat, pelvis)
 
 # Scarpe da pallavolo: tomaia più compatta, suola distinta e lacci visibili.
@@ -743,7 +737,7 @@ for side in (-1, 1):
     bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, location=shoe_center)
     shoe = bpy.context.object
     shoe.name = f"VD_Volley_Shoe_Upper_{side}"
-    shoe.scale = (0.046, 0.094, 0.031)
+    shoe.scale = (0.035, 0.078, 0.025)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     shoe.data.materials.append(shoe_mat)
     for p in shoe.data.polygons: p.use_smooth = True
@@ -754,7 +748,7 @@ for side in (-1, 1):
         location=(shoe_center.x, shoe_center.y, shoe_center.z - 0.020))
     sole = bpy.context.object
     sole.name = f"VD_Volley_Shoe_Sole_{side}"
-    sole.scale = (0.047, 0.096, 0.010)
+    sole.scale = (0.036, 0.080, 0.008)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     sole.data.materials.append(sole_mat)
     for p in sole.data.polygons: p.use_smooth = True
@@ -764,10 +758,10 @@ for side in (-1, 1):
     # Tre lacci trasversali, aderenti alla tomaia e pesati sul piede.
     for lace_i in range(3):
         bpy.ops.mesh.primitive_cube_add(size=1, location=(
-            shoe_center.x, shoe_center.y - 0.035 + lace_i * 0.022, shoe_center.z + 0.027))
+            shoe_center.x, shoe_center.y - 0.028 + lace_i * 0.018, shoe_center.z + 0.022))
         lace = bpy.context.object
         lace.name = f"VD_Volley_Shoe_Lace_{side}_{lace_i}"
-        lace.scale = (0.030, 0.004, 0.0025)
+        lace.scale = (0.022, 0.003, 0.002)
         bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
         lace.data.materials.append(lace_mat)
         lace.vertex_groups.new(name=foot.name).add(list(range(len(lace.data.vertices))), 1.0, "REPLACE")
