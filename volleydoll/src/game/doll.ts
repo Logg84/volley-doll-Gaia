@@ -200,7 +200,7 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   // vita dei pantaloncini: fascia elastica che segue la curva dei fianchi
   // (leggermente svasata verso il basso, non un tubo dritto)
   const waistband = new THREE.Mesh(
-    new THREE.CylinderGeometry(waistR * 1.14, waistR * 1.26, 0.052, 18, 1, true),
+    new THREE.CylinderGeometry(waistR * 1.1, waistR * 1.18, 0.034, 20, 1, true),
     mat(cfg.outfit.jerseyAccent, { flat: true }),
   );
   waistband.position.y = 0.315 * L;
@@ -311,10 +311,10 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
 
   // spallina: copre l'articolazione con il busto
   const deltoid = new THREE.Mesh(
-    new THREE.SphereGeometry(upperR * 1.38, 18, 12),
+    new THREE.SphereGeometry(upperR * 1.18, 18, 12),
     mat(cfg.outfit.jersey, { flat: true }),
   );
-  deltoid.scale.set(1.12, 0.82, 0.96);
+  deltoid.scale.set(1.18, 0.72, 0.96);
   deltoid.position.y = -upperR * 0.2;
   deltoid.castShadow = true;
   g.add(deltoid);
@@ -344,10 +344,10 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
 
   // sfera del gomito: copre il varco quando il braccio si piega
   const elbowBall = new THREE.Mesh(
-    new THREE.SphereGeometry(upperR * 1.04, 12, 9),
+    new THREE.SphereGeometry(upperR * 0.84, 16, 12),
     mat(cfg.skin, { flat: true }),
   );
-  elbowBall.scale.set(0.9, 0.76, 0.9);
+  elbowBall.scale.set(1.08, 0.82, 0.96);
   elbowBall.castShadow = true;
   elbow.add(elbowBall);
 
@@ -395,7 +395,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
 
   // sfera del polso: raccordo avambraccio-mano
   const wristBall = new THREE.Mesh(
-    new THREE.SphereGeometry(upperR * 0.92, 10, 8),
+    new THREE.SphereGeometry(upperR * 0.74, 12, 10),
     mat(cfg.skin, { flat: true }),
   );
   wristBall.position.y = -lower * 0.96;
@@ -427,10 +427,10 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
 
   // anca: copre l'articolazione e disegna il fianco
   const hipCap = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 1.34, 14, 10),
+    new THREE.SphereGeometry(r * 1.12, 16, 12),
     mat(cfg.outfit.shorts, { flat: true }),
   );
-  hipCap.scale.set(1.22, 0.72, 1.08);
+  hipCap.scale.set(1.12, 0.62, 0.98);
   hipCap.position.y = -r * 0.08;
   hipCap.castShadow = true;
   g.add(hipCap);
@@ -441,12 +441,12 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
 
   // gamba pantaloncini + orlo in tinta
   const shortLeg = new THREE.Mesh(
-    new THREE.CylinderGeometry(r * 1.28, r * 1.16, thigh * 0.66, 14, 1, true),
+    taperedLimbGeometry(thigh * 0.66, r * 1.2, [[0, 0.88], [0.18, 1.02], [0.7, 1.04], [1, 0.9]]),
     mat(cfg.outfit.shorts, { flat: true }),
   );
   shortLeg.position.y = -thigh * 0.27;
   const legHem = new THREE.Mesh(
-    new THREE.CylinderGeometry(r * 1.21, r * 1.21, 0.022, 14, 1, true),
+    new THREE.CylinderGeometry(r * 1.08, r * 1.08, 0.012, 16, 1, true),
     mat(cfg.outfit.jerseyAccent, { flat: true }),
   );
   legHem.position.y = -thigh * 0.6;
@@ -456,10 +456,10 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
 
   // sfera del ginocchio: copre il varco quando la gamba si piega
   const kneeBall = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 0.9, 16, 12),
+    new THREE.SphereGeometry(r * 0.76, 16, 12),
     mat(cfg.skin, { flat: true }),
   );
-  kneeBall.scale.set(0.98, 0.78, 0.96);
+  kneeBall.scale.set(1.08, 0.82, 0.96);
   kneeBall.castShadow = true;
   knee.add(kneeBall);
 
@@ -479,7 +479,7 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
 
   // caviglia
   const ankleBall = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 0.78, 10, 8),
+    new THREE.SphereGeometry(r * 0.68, 12, 10),
     mat(cfg.skin, { flat: true }),
   );
   ankleBall.position.set(0, -shin * 0.99, r * 0.05);
