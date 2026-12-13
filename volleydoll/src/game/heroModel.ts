@@ -3,16 +3,40 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { DollRig } from "./doll";
 
+// Modello in produzione: invariato finché il nuovo campione non è approvato.
 // Pin to the exact PR19 commit that publishes mpfb_candidate.glb.
 // The previous SHA (3779246...) predates the generated preview file and returned 404.
 const MODEL_URL =
   "https://raw.githubusercontent.com/Logg84/volley-doll-Gaia/23d37288bef882caed6ac9484df4bbd42bec28e0/character-studio/previews/mpfb_candidate.glb";
 
+// Candidato v2, servito dal progetto: si prova solo con ?hero=candidate.
+const CANDIDATE_URL = "/models/hero-candidate.glb";
+
+function modelUrl(): string {
+  if (typeof window === "undefined") return MODEL_URL;
+  return new URLSearchParams(window.location.search).get("hero") === "candidate" ? CANDIDATE_URL : MODEL_URL;
+}
+
+type BoneBinding = {
+  bone: THREE.Bone;
+  rest: THREE.Quaternion; // orientamento a riposo nello spazio del modello
+  align: THREE.Quaternion; // porta l'arto a riposo (posa ad A) lungo -Y, come nella bambola
+};
+
 type HeroBinding = {
   root: THREE.Object3D;
-  bones: Map<string, THREE.Bone>;
-  rest: Map<string, THREE.Quaternion>;
+  bones: Map<string, BoneBinding>;
+  left: "l" | "r"; // suffisso MPFB che sta dalla parte di rig.armL / rig.legL
 };
+
+const DOWN = new THREE.Vector3(0, -1, 0);
+// catena di ogni arto: l'allineamento di un osso usa la direzione verso il successivo
+const LIMB_CHILD: Record<string, string> = {
+  upperarm: "lowerarm", lowerarm: "hand", thigh: "calf", calf: "foot",
+};
+const DRIVEN = ["pelvis", "spine_01", "spine_02", "spine_03", "head",
+  "upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r",
+  "thigh_l", "calf_l", "thigh_r", "calf_r"];
 
 const bindings = new WeakMap<DollRig, HeroBinding>();
 type HeroLoadStatus = { requested: number; loaded: number; failed: number; errors: string[] };
@@ -29,7 +53,7 @@ function loadSource(): Promise<THREE.Group> {
   if (!modelPromise) {
     modelPromise = new Promise((resolve, reject) => {
       new GLTFLoader().load(
-        MODEL_URL,
+        modelUrl(),
         (gltf) => resolve(gltf.scene),
         undefined,
         (error) => {
@@ -66,23 +90,39 @@ export async function attachHeroModel(rig: DollRig): Promise<void> {
       throw new Error(`Unexpected hero model height: ${size.y}`);
     }
     const center = bounds.getCenter(new THREE.Vector3());
-    model.position.set(-center.x, -bounds.min.y, -center.z);
+    // stessa statura della bambola: fisica e portata restano quelle del gioco
+    const scale = rig.metrics.totalHeight / size.y;
+    model.scale.setScalar(scale);
+    model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    const wrapper = new THREE.Group();
+    wrapper.add(model);
+    wrapper.updateMatrixWorld(true);
 
-    const bones = new Map<string, THREE.Bone>();
+    const byName = new Map<string, THREE.Bone>();
     model.traverse((object) => {
-      if (object instanceof THREE.Bone) bones.set(object.name, object);
+      if (object instanceof THREE.Bone) byName.set(object.name, object);
     });
-    const required = ["pelvis", "spine_01", "spine_02", "spine_03", "head",
-      "upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r",
-      "thigh_l", "calf_l", "thigh_r", "calf_r"];
-    const missing = required.filter((name) => !bones.has(name));
+    const missing = [...DRIVEN, "hand_l", "hand_r", "foot_l", "foot_r"].filter((name) => !byName.has(name));
     if (missing.length) throw new Error(`Hero rig missing bones: ${missing.join(", ")}`);
 
-    const rest = new Map<string, THREE.Quaternion>();
-    for (const [name, bone] of bones) rest.set(name, bone.quaternion.clone());
-    rig.root.add(model);
+    const position = (name: string) => byName.get(name)!.getWorldPosition(new THREE.Vector3());
+    const bones = new Map<string, BoneBinding>();
+    for (const name of DRIVEN) {
+      const bone = byName.get(name)!;
+      const [part, side] = name.split("_");
+      const align = new THREE.Quaternion();
+      if (LIMB_CHILD[part]) {
+        const direction = position(`${LIMB_CHILD[part]}_${side}`).sub(position(name)).normalize();
+        align.setFromUnitVectors(direction, DOWN);
+      }
+      bones.set(name, { bone, rest: bone.getWorldQuaternion(new THREE.Quaternion()), align });
+    }
+    const left = Math.sign(position("upperarm_l").x) === Math.sign(rig.armL.group.position.x) ? "l" : "r";
+
+    rig.root.add(wrapper);
     rig.visual.visible = false;
-    bindings.set(rig, { root: model, bones, rest });
+    bindings.set(rig, { root: wrapper, bones, left });
+    syncHeroModel(rig);
     heroLoadStatus.loaded += 1;
     publishHeroStatus();
   } catch (error) {
@@ -97,28 +137,39 @@ export async function attachHeroModel(rig: DollRig): Promise<void> {
 export function syncHeroModel(rig: DollRig): void {
   const binding = bindings.get(rig);
   if (!binding) return;
-  const { bones, rest } = binding;
-  const apply = (name: string, x = 0, y = 0, z = 0) => {
-    const bone = bones.get(name);
-    const base = rest.get(name);
-    if (!bone || !base) return;
-    bone.quaternion.copy(base).multiply(
-      new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, "XYZ")),
-    );
+  const { root, bones, left } = binding;
+
+  // salti, piegamenti e inclinazioni del corpo vivono su rig.visual
+  root.position.copy(rig.visual.position);
+  root.quaternion.copy(rig.visual.quaternion);
+  root.scale.copy(rig.visual.scale);
+
+  const identity = new THREE.Quaternion();
+  const torso = rig.torso.quaternion;
+  const parentQuat = new THREE.Quaternion();
+
+  // Orientamento voluto nello spazio del modello -> quaternione locale dell'osso.
+  // Le ossa vanno aggiornate dalla radice verso le estremità.
+  const aim = (name: string, pose: THREE.Quaternion) => {
+    const { bone, rest, align } = bones.get(name)!;
+    parentQuat.identity();
+    for (let p = bone.parent; p && p !== root; p = p.parent) parentQuat.premultiply(p.quaternion);
+    bone.quaternion.copy(parentQuat.invert()).multiply(pose).multiply(align).multiply(rest);
   };
 
-  apply("pelvis", rig.torso.rotation.x * 0.12, 0, rig.torso.rotation.z * 0.12);
-  apply("spine_01", rig.torso.rotation.x * 0.30, 0, rig.torso.rotation.z * 0.25);
-  apply("spine_02", rig.torso.rotation.x * 0.34, 0, rig.torso.rotation.z * 0.35);
-  apply("spine_03", rig.torso.rotation.x * 0.24, 0, rig.torso.rotation.z * 0.40);
-  apply("head", rig.head.rotation.x, rig.head.rotation.y, 0);
+  const share = (t: number) => identity.clone().slerp(torso, t);
+  aim("pelvis", share(0.1));
+  aim("spine_01", share(0.4));
+  aim("spine_02", share(0.7));
+  aim("spine_03", share(1));
+  aim("head", torso.clone().multiply(rig.head.quaternion));
 
-  apply("upperarm_l", rig.armL.group.rotation.x, 0, rig.armL.group.rotation.z);
-  apply("lowerarm_l", rig.armL.sub.rotation.x, 0, 0);
-  apply("upperarm_r", rig.armR.group.rotation.x, 0, rig.armR.group.rotation.z);
-  apply("lowerarm_r", rig.armR.sub.rotation.x, 0, 0);
-  apply("thigh_l", rig.legL.group.rotation.x, 0, rig.legL.group.rotation.z);
-  apply("calf_l", rig.legL.sub.rotation.x, 0, 0);
-  apply("thigh_r", rig.legR.group.rotation.x, 0, rig.legR.group.rotation.z);
-  apply("calf_r", rig.legR.sub.rotation.x, 0, 0);
+  const right = left === "l" ? "r" : "l";
+  for (const [side, arm, leg] of [[left, rig.armL, rig.legL], [right, rig.armR, rig.legR]] as const) {
+    const shoulder = torso.clone().multiply(arm.group.quaternion);
+    aim(`upperarm_${side}`, shoulder);
+    aim(`lowerarm_${side}`, shoulder.clone().multiply(arm.sub.quaternion));
+    aim(`thigh_${side}`, leg.group.quaternion);
+    aim(`calf_${side}`, leg.group.quaternion.clone().multiply(leg.sub.quaternion));
+  }
 }
