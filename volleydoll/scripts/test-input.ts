@@ -43,7 +43,8 @@ assert.deepEqual(input.getMove(), { x: 0, z: 0 });
 // D-pad e normalizzazione diagonale.
 pad.buttons[12].pressed = true;
 pad.buttons[15].pressed = true;
-assert.deepEqual(input.getMove(), { x: Math.SQRT1_2, z: Math.SQRT1_2 });
+const diagonal = input.getMove();
+assert.ok(Math.abs(diagonal.x - Math.SQRT1_2) < 1e-9 && Math.abs(diagonal.z - Math.SQRT1_2) < 1e-9, "D-pad diagonal must be normalized");
 pad.buttons[12].pressed = false;
 pad.buttons[15].pressed = false;
 
