@@ -73,3 +73,11 @@ Branch `feat/character-bc-reference` (da main dopo l'integrazione delle PR #1–
 - mantenute geometrie procedurali e materiali condivisi per budget mobile.
 
 Verifiche da attendere: typecheck, unit/motion tests, build produzione, browser smoke 2v2 e screenshot. Il test su viewport mobile emulato non sostituisce la prova su telefono fisico.
+
+
+### Second pass di rifinitura del campione
+- Cranio con mandibola più stretta e fronte leggermente rastremata, deformando la geometria sferica e conservando le UV per il foto-volto.
+- Geometria radiale degli arti aumentata da 18 a 24 segmenti per una silhouette più continua.
+- Palpebra inferiore sottile e curva, in aggiunta alla palpebra superiore.
+- Piping del colletto e bordino manica per una divisa più rifinita.
+- Le geometrie aggiuntive sono create nel rig del personaggio e liberate da `disposeDoll`.
