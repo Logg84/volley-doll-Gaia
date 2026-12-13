@@ -1244,9 +1244,31 @@ export class DollAnimator {
 }
 
 export function disposeDoll(rig: DollRig) {
+  // Il volto fotografico possiede un materiale/texture dedicati: ripristina
+  // prima il materiale condiviso e libera la risorsa temporanea.
+  clearPhotoFace(rig);
+
+  const sharedMaterials = new Set<THREE.Material>(matCache.values());
+  const sharedTextures = new Set<THREE.Texture>(numTexCache.values());
+  const disposedMaterials = new Set<THREE.Material>();
+  const disposedTextures = new Set<THREE.Texture>();
+
   rig.root.traverse((o) => {
-    if (o instanceof THREE.Mesh) {
-      o.geometry.dispose();
+    if (!(o instanceof THREE.Mesh)) return;
+    o.geometry.dispose();
+    const materials = Array.isArray(o.material) ? o.material : [o.material];
+    for (const material of materials) {
+      // I materiali della palette e le texture dei numeri sono cache condivise
+      // tra bambole: non vanno liberati quando si chiude una singola partita.
+      if (sharedMaterials.has(material) || disposedMaterials.has(material)) continue;
+      for (const value of Object.values(material)) {
+        if (value instanceof THREE.Texture && !sharedTextures.has(value) && !disposedTextures.has(value)) {
+          value.dispose();
+          disposedTextures.add(value);
+        }
+      }
+      material.dispose();
+      disposedMaterials.add(material);
     }
   });
 }
