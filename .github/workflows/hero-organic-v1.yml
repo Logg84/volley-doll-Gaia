@@ -29,9 +29,15 @@ jobs:
           git clone --depth 1 https://github.com/makehumancommunity/mpfb2.git /tmp/mpfb2
           test -f /tmp/mpfb2/src/mpfb/__init__.py
           test -f /tmp/mpfb2/src/mpfb/blender_manifest.toml
+      - name: Package and install MPFB2 as a Blender extension
+        run: |
+          mkdir -p /tmp/mpfb-package
+          /opt/blender-4.2.0-linux-x64/blender --command extension build --source-dir /tmp/mpfb2/src/mpfb --output-dir /tmp/mpfb-package
+          PACKAGE="$(find /tmp/mpfb-package -maxdepth 1 -name 'mpfb-*.zip' -print -quit)"
+          test -n "$PACKAGE"
+          /opt/blender-4.2.0-linux-x64/blender --command extension install-file -r user_default -e "$PACKAGE"
+          /opt/blender-4.2.0-linux-x64/blender --command extension list
       - name: Generate organic base and rig
-        env:
-          MPFB_SRC: /tmp/mpfb2/src
         run: |
           mkdir -p character-studio/output_mpfb
           /opt/blender-4.2.0-linux-x64/blender -b --python character-studio/blender/build_mpfb_candidate.py
