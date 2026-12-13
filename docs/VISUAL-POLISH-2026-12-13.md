@@ -39,3 +39,10 @@ L'obiettivo di questa iterazione è intervenire sulla silhouette completa, non s
 - CI avviata su entrambi i commit; registrare come riferimento l'esito del commit più recente.
 - Necessaria revisione visiva degli screenshot desktop/mobile per controllare raccordi a spalle, gomiti, ginocchia, mani e scarpe.
 - Nessun test su telefono fisico ancora eseguito.
+
+## Quarto passaggio — dettaglio delle chiome (13/12/2026)
+
+- Aggiunte cinque sottili ciocche curve in rilievo sulla calotta per dare direzione e profondità alla chioma, con una variazione cromatica molto contenuta rispetto al colore base.
+- Il dettaglio è escluso dallo stile afro, per non alterarne la texture caratteristica.
+- Le curve usano geometrie leggere e materiale condiviso tramite cache; non sono state introdotte texture o dipendenze.
+- Da verificare visivamente con viste frontale/laterale/posteriore e durante il movimento della testa.
