@@ -157,3 +157,5 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - Aumentata moderatamente la scala della testa (circa +10%) per avvicinare il rapporto testa/corpo alla reference anime 3D; collo sostituito con profilo rastremato per raccordarlo meglio a cranio e busto.
 
 - Ridotti ulteriormente i volumi sferici sulle spalle della maglia, appiattendoli e integrandoli meglio nella linea trapezio-deltoide per evitare l'effetto spallina/pallina.
+
+- Aggiornato il kit predefinito della nuova giocatrice campione: maglia e shorts navy, numeri/dettagli bianchi, fascia capelli rosa, ginocchiere navy e scarpe chiare. Il preset si applica ai nuovi salvataggi/personaggi predefiniti; non sovrascrive i salvataggi già presenti dell'utente.
