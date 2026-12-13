@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { buildDoll, disposeDoll, applyPhotoFace, hasPhotoFace, clearPhotoFace } from "@/game/doll";
 import type { DollConfig } from "@/game/types";
+import { attachHeroModel, syncHeroModel } from "@/game/heroModel";
 
 export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: string | null }) {
   const mountRef = useRef<HTMLDivElement>(null);
@@ -79,6 +80,7 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
         rig.armR.sub.rotation.x = -0.34;
         rig.head.rotation.y = Math.sin(t * 0.6) * 0.15;
         rig.visual.position.y = Math.sin(t * 1.5) * 0.012;
+        syncHeroModel(rig);
       }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(loop);
@@ -135,6 +137,7 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
       disposeDoll(rigRef.current);
     }
     const rig = buildDoll(cfg);
+    void attachHeroModel(rig);
     scene.add(rig.root);
     rigRef.current = rig;
     // il viso catturato in prima persona (solo sulla bambola dell'utente)
