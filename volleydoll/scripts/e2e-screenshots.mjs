@@ -103,7 +103,8 @@ try {
 
   console.log(JSON.stringify({
     result: "PASS",
-    phase: state.phase,\n    heroModels: heroStatus,
+    phase: state.phase,
+    heroModels: heroStatus,
     initialPositions: initialState.players.map((player) => ({ team: player.team, index: player.idx, position: player.pos })),
     players: state.players.map((player) => ({
       team: player.team,
