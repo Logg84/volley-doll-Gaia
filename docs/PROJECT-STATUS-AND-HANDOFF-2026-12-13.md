@@ -167,3 +167,5 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - Uniformata la risposta dei materiali pelle a una finitura satinata più morbida (roughness 0,76), evitando l'aspetto troppo gessoso sotto le luci dell'arena.
 
 - Rimosse le spalline sferiche aggiuntive e il deltoide sovradimensionato: il raccordo spalla-braccio è affidato alla geometria del busto e alla manica rastremata. Ridimensionati gli occhi per mantenerli espressivi ma non sporgenti in modo caricaturale.
+
+- Rafforzata la silhouette atletica aumentando moderatamente spalle/torace e fianchi e stringendo la vita; fascia vita ridotta a un piping sottile. Allungata la coda alta e resa più naturale la posa di anteprima con gomiti leggermente piegati.
