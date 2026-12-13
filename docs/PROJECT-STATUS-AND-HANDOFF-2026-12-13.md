@@ -139,3 +139,12 @@ La mappatura è il profilo standard browser; controller non-standard possono esp
 ## Fotocamera — gestione interruzione traccia (13/12/2026)
 
 Nel componente `MotionCam` la perdita di una traccia video attiva ora rilascia immediatamente tutti i tasti virtuali e il movimento, cancella la posa memorizzata e mostra un messaggio esplicito con possibilità di riavvio. Allo smontaggio vengono inoltre svuotati i timer dei gesti e cancellata la posa. Questo copre revoca permessi, sensore occupato da un'altra app e interruzioni del sistema operativo; la prova fisica su smartphone resta da fare.
+
+
+## Stato aggiornato dopo PR #9–#11 (13/12/2026)
+
+- PR #9 gamepad standard: merge su main, CI verde (typecheck, test, build e smoke browser); test unitari dedicati per stick, deadzone, D-pad, pulsanti, trigger, priorità touch e disconnessione.
+- PR #10 resilienza camera: merge su main, CI verde; se la traccia video termina, input virtuali e posa vengono rilasciati e la UI permette il riavvio. Non equivale a test camera fisica.
+- PR #11: merge su main della specifica multiplayer autorevole in `docs/MULTIPLAYER-ARCHITECTURE.md`; nessun server multiplayer è ancora implementato.
+- PR #8 B+C resta aperta: CI verde ma ispezione screenshot mostra che il modello procedurale non ha ancora qualità/proporzioni vicine alla reference approvata. Non estendere il roster e non fare merge finché non viene migliorato e validato visivamente.
+- Screenshot CI ispezionati: anteprima frontale/tre-quarti, dettagli volto/capelli, match 2v2 e viewport mobile emulato. La prova mobile fisica resta rimandata.
