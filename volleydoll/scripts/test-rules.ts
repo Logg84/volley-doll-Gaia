@@ -122,11 +122,12 @@ const assert = (cond: boolean, msg: string) => {
   const b = newBallState();
   b.pos.set(4.15, 0.5, -2);
   b.vel.set(10, -10, 0);
-  let floor: { pos: THREE.Vector3; insideCourt: boolean; side: 1 | -1 } | null = null;
+  const floors: { pos: THREE.Vector3; insideCourt: boolean; side: 1 | -1 }[] = [];
   stepBall(b, 0.05, (e) => {
-    if (e.type === "floor") floor = e;
+    if (e.type === "floor") floors.push(e);
   });
-  assert(floor !== null, "rilevato impatto col pavimento");
+  assert(floors.length === 1, "rilevato un impatto col pavimento");
+  const floor = floors[0];
   if (floor) {
     assert(floor.insideCourt, "palla dentro: si valuta il punto effettivo d'impatto");
     assert(floor.pos.x <= COURT.halfWidth + 0.05, "posizione evento all'impatto, non a fine frame");
