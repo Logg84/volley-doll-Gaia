@@ -13,7 +13,8 @@ blender -b --python character-studio/blender/build_hero.py
 Outputs are written to `character-studio/output/`:
 - `hero_character.blend` — editable source scene
 - `hero_character.glb` — initial glTF export
-- `hero_preview.png` — studio render
+- `hero_preview.png` — three-quarter studio render
+- `hero_front.png`, `hero_side.png`, `hero_back.png` — turnaround review renders
 
 ## Important limitations of this first generator pass
 
