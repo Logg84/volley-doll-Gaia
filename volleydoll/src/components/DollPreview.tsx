@@ -75,8 +75,8 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
         rig.armR.group.rotation.x = -0.32 - Math.sin(t * 1.1) * 0.05;
         rig.armL.group.rotation.z = -0.26;
         rig.armR.group.rotation.z = 0.26;
-        rig.armL.sub.rotation.x = -0.34;
-        rig.armR.sub.rotation.x = -0.34;
+        rig.armL.sub.rotation.x = -0.48;
+        rig.armR.sub.rotation.x = -0.48;
         rig.head.rotation.y = Math.sin(t * 0.6) * 0.15;
         rig.visual.position.y = Math.sin(t * 1.5) * 0.012;
       }
