@@ -5,7 +5,7 @@ import type { DollConfig, HairStyle } from "./types";
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 function mat(color: string, opts: { flat?: boolean; rough?: number; metal?: number } = {}) {
   // stile cartoon/umano: shading liscio ovunque (niente faccettature low-poly)
-  const key = `${color}|${opts.flat ? 1 : 0}|${opts.rough ?? 0.85}|${opts.metal ?? 0}`;
+  const key = `${color}|${opts.flat ? 1 : 0}|${opts.rough ?? 0.78}|${opts.metal ?? 0}`;
   let m = matCache.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({
