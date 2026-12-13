@@ -90,3 +90,15 @@ Questa è una fase di modellazione procedurale, non ancora l'approvazione visiva
 
 ### Verifica visiva automatizzata del personaggio
 Lo script Playwright `volleydoll/scripts/e2e-screenshots.mjs` acquisisce ora il personaggio direttamente dal Camerino in tre angolazioni (frontale, tre-quarti e retro) prima del test partita 2v2. Verifica anche che il canvas di anteprima sia visibile e abbia dimensioni plausibili. Questi screenshot sono la base per il controllo visivo della reference; non sostituiscono il test sul dispositivo fisico.
+
+
+## Revisione screenshot B+C — correzione anatomia del volto
+
+La revisione visiva degli screenshot browser del commit `131d59f` ha evidenziato un difetto bloccante: occhi e sopracciglia risultavano parzialmente/in gran parte inglobati nella superficie del cranio e la preview ruotava automaticamente, rendendo casuale la vista di valutazione.
+
+Correzioni applicate nel branch:
+- spostati occhi, sopracciglia e ciglia oltre la superficie frontale del cranio, mantenendo proporzioni contenute;
+- preview frontale stabile all'apertura; la rotazione resta disponibile con trascinamento, senza rotazione automatica che nasconde il volto durante gli screenshot;
+- prossimo criterio di accettazione: screenshot frontale e tre-quarti devono mostrare chiaramente entrambi gli occhi, iridi, palpebre, sopracciglia, naso e bocca; poi confronto del volto con reference B+C.
+
+Questa correzione è stata motivata da ispezione effettiva degli screenshot browser. Il personaggio campione resta in iterazione e non va ancora esteso a tutto il roster.
