@@ -153,3 +153,5 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - Questa passata mira a rendere la silhouette più atletica e continua; da verificare sugli screenshot aggiornati.
 
 - Rifiniti i raccordi: ridotti i volumi sferici di spalle, gomiti, polsi, anche, ginocchia e caviglie; orli pantaloncini e fascia vita più sottili; pannelli dei pantaloncini rastremati per attenuare l'aspetto a segmenti.
+
+- Aumentata moderatamente la scala della testa (circa +10%) per avvicinare il rapporto testa/corpo alla reference anime 3D; collo sostituito con profilo rastremato per raccordarlo meglio a cranio e busto.
