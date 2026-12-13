@@ -4,7 +4,7 @@ import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { DollRig } from "./doll";
 
 const MODEL_URL =
-  "https://raw.githubusercontent.com/Logg84/volley-doll-Gaia/feat/hero-character-organic-v1/character-studio/previews/mpfb_candidate.glb";
+  "https://raw.githubusercontent.com/Logg84/volley-doll-Gaia/37792461266dd88d0ac950ccf66bb052c4da3cb3/character-studio/previews/mpfb_candidate.glb";
 
 type HeroBinding = {
   root: THREE.Object3D;
