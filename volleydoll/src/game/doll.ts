@@ -528,18 +528,28 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
 
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 12, 9), mat("#ffffff"));
     const iris = new THREE.Mesh(
-      new THREE.SphereGeometry(eyeR * 0.72, 12, 9),
-      new THREE.MeshStandardMaterial({ color: new THREE.Color(cfg.face.eyeColor), roughness: 0.4 }),
+      new THREE.SphereGeometry(eyeR * 0.72, 16, 12),
+      mat(cfg.face.eyeColor, { rough: 0.34 }),
     );
     iris.position.z = eyeR * 0.45;
     iris.scale.z = 0.4;
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.34, 10, 8), mat("#1c1410"));
+
+    // Anello limbare: definisce il contorno dell'iride e rende gli occhi
+    // leggibili anche a distanza, senza ricorrere a texture o shader costosi.
+    const irisRim = new THREE.Mesh(
+      new THREE.TorusGeometry(eyeR * 0.66, eyeR * 0.065, 7, 24),
+      mat("#30231f", { rough: 0.62 }),
+    );
+    irisRim.position.z = eyeR * 0.48;
+    irisRim.scale.y = 0.92;
+
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.34, 12, 10), mat("#17110f"));
     pupil.position.z = eyeR * 0.68;
     pupil.scale.z = 0.4;
     const hi = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.18, 8, 6), mat("#ffffff"));
     hi.position.set(-eyeR * 0.24, eyeR * 0.26, eyeR * 0.8);
 
-    eye.add(sclera, iris, pupil, hi);
+    eye.add(sclera, iris, irisRim, pupil, hi);
     if (cfg.face.eyes === "luminosi") {
       const hi2 = hi.clone();
       hi2.position.set(eyeR * 0.3, -eyeR * 0.1, eyeR * 0.82);
