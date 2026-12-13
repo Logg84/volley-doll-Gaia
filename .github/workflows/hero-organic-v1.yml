@@ -66,6 +66,8 @@ jobs:
           test -s character-studio/output_mpfb/mpfb_candidate_threequarter.png
           test -s character-studio/output_mpfb/mpfb_candidate_side.png
           test -s character-studio/output_mpfb/mpfb_candidate_face.png
+          test -s character-studio/output_mpfb/mpfb_candidate_face_threequarter.png
+          test -s character-studio/output_mpfb/mpfb_candidate_back.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -6,6 +6,7 @@ Richiede l'estensione MPFB2 installata in user_default. Unita: metri, Z up, fron
 import bpy, bmesh, importlib, json, math, os, struct
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 from bpy_extras.object_utils import world_to_camera_view
 
 OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "output_mpfb"))
@@ -60,7 +61,7 @@ macro = TargetService.get_default_macro_info_dict()
 macro.update(
     gender=0.0,        # MPFB: 0 = femmina, 1 = maschio
     age=0.5,           # 0.5 = giovane adulta (25 anni); sotto 0.5 = eta infantile
-    muscle=0.68, weight=0.42, height=0.70, proportions=0.75, cupsize=0.40, firmness=0.60,
+    muscle=0.66, weight=0.45, height=0.62, proportions=0.75, cupsize=0.40, firmness=0.60,
 )
 # scale=0.1: la mesh MakeHuman e in decimetri
 human = HumanService.create_human(mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True,
@@ -70,14 +71,202 @@ print("create_human ->", type(human).__name__, human.type, human.name, "vertici"
 print("macro", json.dumps(macro))
 diag("1 create_human (include helper)")
 
-# Cuoce le shape key prima di adattare il rig
-if human.data.shape_keys:
-    mix = human.shape_key_add(name="vd_mix", from_mix=True)
-    coords = [p.co.copy() for p in mix.data]
-    human.shape_key_clear()
-    for v, co in zip(human.data.vertices, coords):
-        v.co = co
-    human.data.update()
+# ---------- 1b. adattamento ai rapporti misurati sulla scheda concept ----------
+def current_mix():
+    key = human.shape_key_add(name="vd_mix", from_mix=True)
+    co = np.array([p.co[:] for p in key.data])
+    human.shape_key_remove(key)
+    return co
+
+
+BASE = current_mix()
+
+
+def delta(name):
+    path = TargetService.target_full_path(name)
+    assert path and os.path.basename(path) == name + ".target.gz", f"target non trovato: {name}"
+    key = TargetService.load_target(human, path, weight=0.0, name="vd_tmp")
+    ref = key.relative_key
+    d = np.array([(k.co - r.co)[:] for k, r in zip(key.data, ref.data)])
+    human.shape_key_remove(key)
+    assert np.abs(d).max() > 0, f"target senza effetto: {name}"
+    return d
+
+
+def pair(template, neg, pos, sides=False):
+    """Parametro con segno: valori negativi = target 'neg', positivi = target 'pos'."""
+    def side(word):
+        names = [template.format(s=x, w=word) for x in (("l", "r") if sides else ("",))]
+        return sum(delta(n) for n in names)
+    return side(neg), side(pos)
+
+
+def moved(d, frac=0.35):
+    n = np.linalg.norm(d, axis=1)
+    return np.where(n > frac * n.max())[0]
+
+
+def group_ids(name):
+    g = human.vertex_groups[name].index
+    return np.array([v.index for v in human.data.vertices if any(x.group == g and x.weight > 0 for x in v.groups)])
+
+
+BODY = group_ids("body")
+EYE = {x: group_ids(f"helper-{x}-eye") for x in ("l", "r")}
+in_body = np.zeros(len(BASE), bool)
+in_body[BODY] = True
+
+
+def body_moved(d, frac=0.35):
+    ids = moved(d, frac)
+    return ids[in_body[ids]]
+
+
+def extremes(ids):
+    return ids[np.argmax(BASE[ids, 0])], ids[np.argmin(BASE[ids, 0])]
+
+
+def top(ids, d, axis, sign=1):
+    return ids[np.argmax(d[ids, axis] * sign)]
+
+
+floor, crown = BASE[BODY, 2].min(), BASE[BODY, 2].max()
+H0 = crown - floor
+eye_l = BASE[EYE["l"]].mean(0)
+
+# punti di riferimento, ricavati dai vertici mossi dai target stessi
+d_c1, d_c2 = delta("l-eye-corner1-up"), delta("l-eye-corner2-up")
+corner_a, corner_b = top(body_moved(d_c1), d_c1, 2), top(body_moved(d_c2), d_c2, 2)
+d_eh = delta("l-eye-height2-incr")
+lid_up, lid_dn = top(body_moved(d_eh, 0.1), d_eh, 2), top(body_moved(d_eh, 0.1), d_eh, 2, -1)
+mouth_r = extremes(body_moved(delta("mouth-scale-horiz-incr"), 0.3))
+nose_r = extremes(body_moved(delta("nose-scale-horiz-incr"), 0.5))
+d_mt = np.linalg.norm(delta("mouth-trans-up"), axis=1) * in_body
+d_nb = np.linalg.norm(delta("nose-base-up"), axis=1) * in_body
+chin_ids = body_moved(delta("chin-height-incr"), 0.3)
+chin_ids = chin_ids[np.abs(BASE[chin_ids, 0]) < 0.006]
+chin = chin_ids[np.argmin(BASE[chin_ids, 2])]
+mouth_z0 = (d_mt ** 4 @ BASE[:, 2]) / (d_mt ** 4).sum()
+chin_z0 = BASE[chin, 2]
+head_band = BODY[(np.abs(BASE[BODY, 2] - mouth_z0) < 0.006) & (np.abs(BASE[BODY, 0]) < 0.09)]
+jaw = extremes(head_band)
+waist = extremes(body_moved(delta("measure-waist-circ-incr"), 0.3))
+hips = extremes(body_moved(delta("measure-hips-circ-incr"), 0.3))
+sh_ids = body_moved(delta("measure-shoulder-dist-incr"), 0.3)
+shoulders = extremes(sh_ids[BASE[sh_ids, 2] > floor + 0.74 * H0])
+mid = BODY[(np.abs(BASE[BODY, 0]) < 0.004) & (BASE[BODY, 2] > floor + 0.38 * H0) & (BASE[BODY, 2] < floor + 0.62 * H0)]
+crotch = mid[np.argmin(BASE[mid, 2])]
+
+
+def ratios(c):
+    el, er = c[EYE["l"]].mean(0), c[EYE["r"]].mean(0)
+    D = np.linalg.norm(el - er)
+    ez = (el[2] + er[2]) / 2
+    mz = (d_mt ** 4 @ c[:, 2]) / (d_mt ** 4).sum()
+    nz = (d_nb ** 4 @ c[:, 2]) / (d_nb ** 4).sum()
+    lo, hi = c[BODY, 2].min(), c[BODY, 2].max()
+    H = hi - lo
+    wx = lambda p: abs(c[p[0], 0] - c[p[1], 0])
+    return {
+        "occhio_larghezza/D": np.linalg.norm(c[corner_a] - c[corner_b]) / D,
+        "occhio_apertura/D": (c[lid_up, 2] - c[lid_dn, 2]) / D,
+        "naso_larghezza/D": wx(nose_r) / D,
+        "bocca_larghezza/D": wx(mouth_r) / D,
+        "occhi_naso/D": (ez - nz) / D,
+        "occhi_bocca/D": (ez - mz) / D,
+        "occhi_mento/D": (ez - c[chin, 2]) / D,
+        "mandibola/D": wx(jaw) / D,
+        "testa/H": (hi - c[chin, 2]) / H,
+        "spalle/H": wx(shoulders) / H,
+        "vita/H": wx(waist) / H,
+        "fianchi/H": wx(hips) / H,
+        "cavallo/H": (c[crotch, 2] - lo) / H,
+    }
+
+
+# valori misurati sulla scheda (vista frontale e primo piano), approssimati
+CONCEPT = {
+    "occhio_larghezza/D": 0.57, "occhio_apertura/D": 0.23, "naso_larghezza/D": 0.43,
+    "bocca_larghezza/D": 0.80, "occhi_naso/D": 0.73, "occhi_bocca/D": 1.02, "occhi_mento/D": 1.69,
+    "mandibola/D": 1.62, "testa/H": 0.120, "spalle/H": 0.232, "vita/H": 0.137,
+    "fianchi/H": 0.200, "cavallo/H": 0.505,
+}
+PARAMS = {
+    "occhio_scala": pair("{s}-eye-scale-{w}", "decr", "incr", True),
+    "occhio_apertura": pair("{s}-eye-height2-{w}", "decr", "incr", True),
+    "occhi_distanza": pair("{s}-eye-trans-{w}", "in", "out", True),
+    "naso_larghezza": pair("nose-scale-horiz-{w}", "decr", "incr"),
+    "naso_altezza": pair("nose-scale-vert-{w}", "decr", "incr"),
+    "naso_posizione": pair("nose-trans-{w}", "down", "up"),
+    "bocca_larghezza": pair("mouth-scale-horiz-{w}", "decr", "incr"),
+    "bocca_posizione": pair("mouth-trans-{w}", "down", "up"),
+    "mento_altezza": pair("chin-height-{w}", "decr", "incr"),
+    "mento_larghezza": pair("chin-width-{w}", "decr", "incr"),
+    "testa_larghezza": pair("head-scale-horiz-{w}", "decr", "incr"),
+    "testa_altezza": pair("head-scale-vert-{w}", "decr", "incr"),
+    "spalle": pair("measure-shoulder-dist-{w}", "decr", "incr"),
+    "vita": pair("measure-waist-circ-{w}", "decr", "incr"),
+    "fianchi": pair("measure-hips-circ-{w}", "decr", "incr"),
+    "coscia_lunghezza": pair("measure-upperleg-height-{w}", "decr", "incr"),
+    "gamba_lunghezza": pair("measure-lowerleg-height-{w}", "decr", "incr"),
+}
+# scelte di stile fisse: forma ovale, occhi a mandorla, labbra piene, collo sottile
+STYLE = (("head-oval", 0.5), ("head-invertedtriangular", 0.25), ("l-eye-corner2-up", 0.3),
+         ("r-eye-corner2-up", 0.3), ("mouth-upperlip-volume-incr", 0.35), ("mouth-lowerlip-volume-incr", 0.35),
+         ("mouth-angles-up", 0.25), ("nose-point-width-decr", 0.3), ("neck-scale-horiz-decr", 0.3),
+         ("chin-prominent-decr", 0.1))
+STYLED = BASE + sum(w * delta(n) for n, w in STYLE)
+
+
+def shaped(w):
+    c = STYLED.copy()
+    for value, (neg, pos) in zip(w, PARAMS.values()):
+        c += max(value, 0) * pos + max(-value, 0) * neg
+    return c
+
+
+def residual(w):
+    r = ratios(shaped(w))
+    return np.concatenate([[(r[k] - CONCEPT[k]) / CONCEPT[k] for k in CONCEPT], 0.06 * w])
+
+
+w = np.zeros(len(PARAMS))
+damping = 1e-2
+for _ in range(60):
+    r0 = residual(w)
+    J = np.array([(residual(w + 1e-3 * e) - r0) / 1e-3 for e in np.eye(len(w))]).T
+    step = np.linalg.solve(J.T @ J + damping * np.eye(len(w)), -J.T @ r0)
+    cand = np.clip(w + step, -0.8, 0.8)
+    if (residual(cand) ** 2).sum() < (r0 ** 2).sum():
+        w, damping = cand, damping / 2
+    else:
+        damping *= 4
+
+before, after = ratios(BASE), ratios(shaped(w))
+print("\nFIT rapporto              scheda   prima   dopo")
+for k in CONCEPT:
+    print(f"FIT {k:22s} {CONCEPT[k]:7.3f} {before[k]:7.3f} {after[k]:7.3f}")
+err = lambda r: float(np.mean([abs(r[k] - CONCEPT[k]) / CONCEPT[k] for k in CONCEPT]))
+print(f"FIT errore medio prima={err(before):.3f} dopo={err(after):.3f}")
+print("FIT pesi", {n: round(float(v), 2) for n, v in zip(PARAMS, w)})
+assert err(after) < err(before), "adattamento peggiorativo"
+
+# applica la forma, porta l'atleta a 1,80 m ed elimina le shape key
+final = shaped(w)
+final *= 1.80 / (final[BODY, 2].max() - final[BODY, 2].min())
+lips = set()
+for n in ("mouth-upperlip-volume-incr", "mouth-lowerlip-volume-incr"):
+    lips |= set(body_moved(delta(n), 0.3).tolist())
+MARK = {"vd_lip": sorted(lips), "vd_corner_a": [int(corner_a)], "vd_corner_b": [int(corner_b)],
+        "vd_lid_up": [int(lid_up)]}
+human.shape_key_clear()
+for v, co in zip(human.data.vertices, final):
+    v.co = co
+for name, ids in MARK.items():
+    att = human.data.attributes.new(name, "INT", "POINT")
+    for i in ids:
+        att.data[i].value = 1
+human.data.update()
 
 # ---------- 2. rig ----------
 rig = HumanService.add_builtin_rig(human, "game_engine")
@@ -140,10 +329,19 @@ def material(name, rgb, rough):
 
 
 human.data.materials.clear()
-for m in (material("VD_Skin", (0.55, 0.30, 0.21), 0.5), material("VD_Kit", (0.02, 0.05, 0.14), 0.7),
-          material("VD_EyeWhite", (0.75, 0.74, 0.72), 0.25), material("VD_Iris", (0.05, 0.025, 0.015), 0.2)):
+for m in (material("VD_Skin", (0.62, 0.33, 0.21), 0.45), material("VD_Kit", (0.02, 0.05, 0.14), 0.7),
+          material("VD_EyeWhite", (0.80, 0.78, 0.76), 0.2), material("VD_Lip", (0.50, 0.11, 0.09), 0.25),
+          material("VD_Brow", (0.035, 0.015, 0.008), 0.6), material("VD_Iris", (0.17, 0.065, 0.018), 0.15),
+          material("VD_Pupil", (0.004, 0.003, 0.002), 0.1), material("VD_Glint", (1.0, 1.0, 1.0), 0.05)):
     human.data.materials.append(m)
 
+def marked(name):
+    att = human.data.attributes[name]
+    return [i for i, d in enumerate(att.data) if d.value == 1]
+
+
+lip_ids = set(marked("vd_lip"))
+pt = {k: human.data.vertices[marked(k)[0]].co.copy() for k in ("vd_corner_a", "vd_corner_b", "vd_lid_up")}
 names = {g.index: g.name for g in human.vertex_groups}
 
 
@@ -164,14 +362,95 @@ for p in human.data.polygons:
     p.use_smooth = True
     c = p.center
     if all(is_eye[i] for i in p.vertices):
-        centre, radius = min(eye_centres, key=lambda e: (c - e[0]).length)
-        frontal = c.y < centre.y and math.hypot(c.x - centre.x, c.z - centre.z) < radius * 0.55
-        p.material_index = 3 if frontal else 2
+        p.material_index = 2
+    elif all(i in lip_ids for i in p.vertices):
+        p.material_index = 3
     else:
         kit = sum(dom[i] in TORSO or (dom[i].startswith("thigh") and human.data.vertices[i].co.z > shorts_z)
                   for i in p.vertices)
         p.material_index = 1 if kit * 2 > len(p.vertices) else 0
-human.data.attributes.remove(human.data.attributes[layer_name])
+for name in (layer_name, "vd_lip", "vd_corner_a", "vd_corner_b", "vd_lid_up"):
+    human.data.attributes.remove(human.data.attributes[name])
+
+# ---------- 5b. iride, sopracciglia e ciglia come geometria aderente ----------
+face_tree = BVHTree.FromPolygons([v.co.copy() for v in human.data.vertices],
+                                 [list(p.vertices) for p in human.data.polygons])
+D = (eye_centres[1][0] - eye_centres[0][0]).length
+
+
+def on_face(x, z, lift):
+    hit = face_tree.ray_cast(Vector((x, -1.0, z)), Vector((0, 1, 0)))[0]
+    assert hit is not None, f"proiezione fuori dal volto x={x:.3f} z={z:.3f}"
+    return Vector((x, hit.y - lift, z))
+
+
+decor = []
+
+
+def add_mesh(name, verts, faces, slot):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    for m in human.data.materials:
+        me.materials.append(m)
+    for p in me.polygons:
+        p.material_index = slot
+        p.use_smooth = True
+    o = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(o)
+    o.vertex_groups.new(name="head").add(range(len(verts)), 1.0, "REPLACE")
+    decor.append(o)
+
+
+def disc(name, cx, cz, radius, lift, slot, n=20):
+    verts = [on_face(cx, cz, lift)]
+    for ring in (0.5, 1.0):
+        verts += [on_face(cx + radius * ring * math.cos(2 * math.pi * i / n),
+                          cz + radius * ring * math.sin(2 * math.pi * i / n), lift) for i in range(n)]
+    faces = [(0, 1 + i, 1 + (i + 1) % n) for i in range(n)]
+    faces += [(1 + i, 1 + n + i, 1 + n + (i + 1) % n, 1 + (i + 1) % n) for i in range(n)]
+    add_mesh(name, verts, faces, slot)
+
+
+def strip(name, pts, widths, lift, slot):
+    verts = []
+    for (x, z), width in zip(pts, widths):
+        verts += [on_face(x, z - width / 2, lift), on_face(x, z + width / 2, lift)]
+    faces = [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(len(pts) - 1)]
+    add_mesh(name, verts, faces, slot)
+
+
+def curve(a, m, b, n=12):
+    """Parabola per tre punti (x, z), con m a meta percorso."""
+    c = (2 * m[0] - (a[0] + b[0]) / 2, 2 * m[1] - (a[1] + b[1]) / 2)
+    return [tuple((1 - t) ** 2 * a[k] + 2 * t * (1 - t) * c[k] + t * t * b[k] for k in (0, 1))
+            for t in (i / (n - 1) for i in range(n))]
+
+
+for centre, radius in eye_centres:
+    side = 1 if centre.x > 0 else -1
+    cx, cz = centre.x, centre.z
+    disc("VD_iris", cx, cz, 0.105 * D, 0.0003, 5)
+    disc("VD_pupil", cx, cz, 0.048 * D, 0.0006, 6)
+    disc("VD_glint", cx - 0.035 * D, cz + 0.04 * D, 0.018 * D, 0.0009, 7, 8)
+    # sopracciglio: interno basso, apice al terzo esterno, coda in discesa
+    brow = curve((cx - side * 0.34 * D, cz + 0.23 * D), (cx + side * 0.04 * D, cz + 0.35 * D),
+                 (cx + side * 0.38 * D, cz + 0.32 * D))
+    strip("VD_brow", brow, [0.105 * D * (1 - 0.75 * i / 11) for i in range(12)], 0.0012, 4)
+
+ca, cb, up = pt["vd_corner_a"], pt["vd_corner_b"], pt["vd_lid_up"]
+inner, outer = sorted((ca, cb), key=lambda p: abs(p.x))
+for side in (-1, 1):
+    lash = curve((side * abs(inner.x), inner.z), (side * abs(up.x), up.z),
+                 (side * (abs(outer.x) + 0.04 * D), outer.z + 0.025 * D))
+    strip("VD_lash", lash, [D * (0.012 + 0.045 * i / 11) for i in range(12)], 0.0015, 4)
+
+bpy.ops.object.select_all(action="DESELECT")
+for o in decor + [human]:
+    o.select_set(True)
+bpy.context.view_layer.objects.active = human
+bpy.ops.object.join()
+is_eye = None
+
 
 # ---------- 6. misure ----------
 points = world_points(human)
@@ -182,7 +461,7 @@ tris = len(human.data.loop_triangles)
 foot_dir = rig.data.bones["ball_l"].tail_local - rig.data.bones["foot_l"].head_local
 print(f"\nMISURE altezza={size.z:.3f}m larghezza={size.x:.3f}m profondita={size.y:.3f}m zmin={lo.z:.4f}")
 print(f"MISURE triangoli={tris} ossa={len(bones)} direzione_piede={fmt(foot_dir)}")
-assert 1.55 <= size.z <= 2.05, "altezza fuori scala"
+assert 1.77 <= size.z <= 1.83, "altezza fuori scala"
 assert size.z > size.x > size.y, "orientamento inatteso (atteso Z alto, X largo, Y profondo)"
 assert abs(lo.z) < 0.005, "piedi non a terra"
 assert foot_dir.y < 0, "il personaggio non guarda verso -Y"
@@ -260,7 +539,7 @@ def shot(name, angle_deg, res, focus=None, scale=None):
     lum = px[::-1, :, :3][solid].mean()
     print(f"PIXEL {name} copertura={solid.mean():.3f} righe={rr.min()}-{rr.max()}/{h} "
           f"colonne={cc.min()}-{cc.max()}/{w} luminanza={lum:.3f}")
-    if name != "face":
+    if not name.startswith("face"):
         assert min(xs) > 0 and max(xs) < 1 and min(ys) > 0 and max(ys) < 1, "modello tagliato"
         assert rr.min() > 0 and rr.max() < h - 1 and cc.min() > 0 and cc.max() < w - 1, "silhouette al bordo"
         assert (rr.max() - rr.min()) / h > 0.80 and solid.mean() > 0.06, "figura troppo piccola"
@@ -279,7 +558,9 @@ shot("front", 0, (900, 1200))
 shot("threequarter", 35, (900, 1200))
 shot("side", 90, (900, 1200))
 eye_mid = (eye_centres[0][0] + eye_centres[1][0]) / 2
-shot("face", 20, (900, 900), focus=Vector((0, eye_mid.y, eye_mid.z - 0.035)), scale=0.34)
+shot("back", 180, (900, 1200))
+shot("face", 0, (900, 900), focus=Vector((0, eye_mid.y, eye_mid.z - 0.025)), scale=0.30)
+shot("face_threequarter", 25, (900, 900), focus=Vector((0, eye_mid.y, eye_mid.z - 0.025)), scale=0.30)
 
 # ---------- 8. export e verifica ----------
 bpy.ops.object.select_all(action="DESELECT")
