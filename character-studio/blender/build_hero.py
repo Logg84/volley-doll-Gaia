@@ -215,12 +215,13 @@ for eb in arm.data.bones:
     bone_segments.append((eb.name, arm.matrix_world @ eb.head_local, arm.matrix_world @ eb.tail_local))
 
 # Convert the jersey number curve so that it can be weighted/exported as a mesh.
-for obj in list(scene.objects) if 'scene' in globals() else list(bpy.context.scene.objects):
+for obj in list(bpy.context.scene.objects):
     if obj.type == "FONT" and obj.name == "Jersey number 7":
+        bpy.ops.object.select_all(action="DESELECT")
         bpy.context.view_layer.objects.active = obj
         obj.select_set(True)
         bpy.ops.object.convert(target="MESH")
-        obj.select_set(False)
+        bpy.context.object.select_set(False)
 
 for obj in list(bpy.context.scene.objects):
     if obj.type != "MESH" or obj.name == "Studio floor":
@@ -262,10 +263,21 @@ scene=bpy.context.scene
 scene.render.engine="BLENDER_EEVEE_NEXT"
 scene.render.resolution_x=900; scene.render.resolution_y=1200; scene.render.resolution_percentage=100
 scene.render.image_settings.file_format="PNG"
-scene.render.filepath=os.path.join(ROOT,"hero_preview.png")
 scene.world.color=(.12,.12,.12)
 scene.view_settings.view_transform="AgX"
-bpy.ops.render.render(write_still=True)
+
+# Four review angles: front, three-quarter, side and back.
+review_views = [
+    ("hero_preview.png", (3.8,-7.2,2.5)),
+    ("hero_front.png", (0,-7.5,2.45)),
+    ("hero_side.png", (7.5,0,2.45)),
+    ("hero_back.png", (0,7.5,2.45)),
+]
+for filename, location in review_views:
+    cam.location = location
+    cam.rotation_euler = (target - cam.location).to_track_quat("-Z","Y").to_euler()
+    scene.render.filepath = os.path.join(ROOT, filename)
+    bpy.ops.render.render(write_still=True)
 
 # Export visible character and rig only; studio objects excluded.
 bpy.ops.object.select_all(action="DESELECT")
