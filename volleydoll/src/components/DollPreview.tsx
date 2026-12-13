@@ -43,7 +43,7 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
     scene.add(floor);
 
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 50);
-    camera.position.set(0, 1.24, 4.05);
+    camera.position.set(0, 1.24, 3.45);
     camera.lookAt(0, 1.04, 0);
 
     let raf = 0;
