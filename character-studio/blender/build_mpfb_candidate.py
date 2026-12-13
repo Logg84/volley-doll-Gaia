@@ -470,7 +470,7 @@ for p in human.data.polygons:
         neckline = ax < x_neck and z > z_v + ax * (z_top - z_v) / x_neck
         armhole = z > z_pit and ax > x_pit + (z - z_pit) * (x_top - x_pit) / (z_top - z_pit)
         kit = not arm and hem < z < z_top and ax < 0.25 and not neckline and not armhole
-        p.material_index = 1 if kit else 0
+        p.material_index = 0  # il corpo resta pelle: i capi sono mesh 3D indipendenti
 
 # pelle con colore per vertice: labbra sfumate e lieve rossore sulle guance
 skin_col = np.array((0.62, 0.33, 0.21))
@@ -613,6 +613,9 @@ def ring_shell(name, sections, material, bone_name, segments=48):
 hair_mat = material("VD_Hair", (0.105, 0.035, 0.025), 0.34)
 shoe_mat = material("VD_Shoes", (0.035, 0.045, 0.075), 0.42)
 trim_mat = material("VD_KitTrim", (0.88, 0.68, 0.24), 0.48)
+short_mat = material("VD_ShortsFabric", (0.012, 0.022, 0.052), 0.62)
+sole_mat = material("VD_ShoeSole", (0.78, 0.79, 0.76), 0.78)
+lace_mat = material("VD_ShoeLaces", (0.86, 0.83, 0.72), 0.55)
 
 # Capelli: calotta aderente + ciocche curve in mesh, tutte pesate sulla testa.
 body_lo, body_hi = bbox([v.co.copy() for v in human.data.vertices])
@@ -632,6 +635,18 @@ cap.data.materials.append(hair_mat)
 for p in cap.data.polygons: p.use_smooth = True
 cap.vertex_groups.new(name="head").add(list(range(len(cap.data.vertices))), 1.0, "REPLACE")
 hair_objects.append(cap)
+
+# Massa posteriore continua: dà volume e silhouette ai capelli, non solo ciuffi isolati.
+bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=28,
+    location=(0, head_center.y + head_radius * 0.48, head_center.z - head_height * 0.28))
+back_hair = bpy.context.object
+back_hair.name = "VD_Hair_BackMass"
+back_hair.scale = (head_radius * 0.94, head_radius * 0.82, head_height * 0.78)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+back_hair.data.materials.append(hair_mat)
+for p in back_hair.data.polygons: p.use_smooth = True
+back_hair.vertex_groups.new(name="head").add(list(range(len(back_hair.data.vertices))), 1.0, "REPLACE")
+hair_objects.append(back_hair)
 
 # Ciocche posteriori e laterali, costruite come tubi con raggio graduato.
 def tube_mesh(name, points, radii, material, bone_name="head", sides=8):
@@ -713,27 +728,50 @@ for side in (-1, 1):
     for k in range(len(sections)-1):
         for j in range(seg-1):
             a=k*seg+j; faces.append((a,a+1,a+1+seg,a+seg))
-    short_objects.append(add_weighted_mesh(f"VD_Shorts_{side}", verts, faces, human.data.materials[1], pelvis))
+    short_objects.append(add_weighted_mesh(f"VD_Shorts_{side}", verts, faces, short_mat, pelvis))
 ring_shell("VD_Shorts_Waistband", [
     (hip_z+0.005, 0.153, 0.091, 0.0),
     (hip_z+0.025, 0.154, 0.092, 0.0),
 ], trim_mat, pelvis)
 
-# Scarpe da pallavolo: volumi bassi e allungati, orientati verso il fronte (-Y).
+# Scarpe da pallavolo: tomaia più compatta, suola distinta e lacci visibili.
 shoe_objects = []
 for side in (-1, 1):
     foot = rig.data.bones["foot_l" if side < 0 else "foot_r"]
     center = (foot.head_local + foot.tail_local) * 0.5
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12,
-        location=(center.x, center.y-0.035, max(0.045, center.z+0.005)))
+    shoe_center = Vector((center.x, center.y - 0.025, max(0.052, center.z + 0.010)))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, location=shoe_center)
     shoe = bpy.context.object
-    shoe.name = f"VD_Volley_Shoe_{side}"
-    shoe.scale = (0.060, 0.125, 0.052)
+    shoe.name = f"VD_Volley_Shoe_Upper_{side}"
+    shoe.scale = (0.046, 0.094, 0.031)
     bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
     shoe.data.materials.append(shoe_mat)
     for p in shoe.data.polygons: p.use_smooth = True
     shoe.vertex_groups.new(name=foot.name).add(list(range(len(shoe.data.vertices))), 1.0, "REPLACE")
     shoe_objects.append(shoe)
+
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=12,
+        location=(shoe_center.x, shoe_center.y, shoe_center.z - 0.020))
+    sole = bpy.context.object
+    sole.name = f"VD_Volley_Shoe_Sole_{side}"
+    sole.scale = (0.047, 0.096, 0.010)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    sole.data.materials.append(sole_mat)
+    for p in sole.data.polygons: p.use_smooth = True
+    sole.vertex_groups.new(name=foot.name).add(list(range(len(sole.data.vertices))), 1.0, "REPLACE")
+    shoe_objects.append(sole)
+
+    # Tre lacci trasversali, aderenti alla tomaia e pesati sul piede.
+    for lace_i in range(3):
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(
+            shoe_center.x, shoe_center.y - 0.035 + lace_i * 0.022, shoe_center.z + 0.027))
+        lace = bpy.context.object
+        lace.name = f"VD_Volley_Shoe_Lace_{side}_{lace_i}"
+        lace.scale = (0.030, 0.004, 0.0025)
+        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+        lace.data.materials.append(lace_mat)
+        lace.vertex_groups.new(name=foot.name).add(list(range(len(lace.data.vertices))), 1.0, "REPLACE")
+        shoe_objects.append(lace)
 
 # Mantieni gli accessori come mesh indipendenti e skinnate.
 # Il join precedente eliminava alcuni slot materiale nel GLB esportato:
