@@ -134,10 +134,10 @@ function shapedTorsoGeometry(profile: THREE.Vector2[], radialSegments = 48): THR
 
 function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Group; top: number; bottom: number; shoulderW: number } {
   const L = 0.5 * b.height; // lunghezza torso
-  const hipsR = 0.139 * b.hips;
-  const waistR = 0.098 * b.waist;
-  const chestR = 0.13 * b.chest;
-  const shoulderR = 0.16 * b.shoulders;
+  const hipsR = 0.145 * b.hips;
+  const waistR = 0.085 * b.waist;
+  const chestR = 0.145 * b.chest;
+  const shoulderR = 0.17 * b.shoulders;
   const pts = [
     V2(0.02, 0),
     V2(hipsR * 0.94, 0.02 * L),
@@ -200,7 +200,7 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   // vita dei pantaloncini: fascia elastica che segue la curva dei fianchi
   // (leggermente svasata verso il basso, non un tubo dritto)
   const waistband = new THREE.Mesh(
-    new THREE.CylinderGeometry(waistR * 1.1, waistR * 1.18, 0.034, 20, 1, true),
+    new THREE.CylinderGeometry(waistR * 1.04, waistR * 1.1, 0.02, 20, 1, true),
     mat(cfg.outfit.jerseyAccent, { flat: true }),
   );
   waistband.position.y = 0.315 * L;
@@ -963,7 +963,7 @@ function addHair(g: THREE.Group, style: HairStyle, color: string, headR: number)
 
   switch (style) {
     case "coda-alta": {
-      const t1 = tail(0, headR * 0.72, -headR * 0.52, 6, headR * 0.3);
+      const t1 = tail(0, headR * 0.72, -headR * 0.52, 8, headR * 0.3);
       sway.push(t1);
       g.add(
         scrunchie(0, headR * 0.88, -headR * 0.38, headR * 0.2, 0.7),
@@ -1111,7 +1111,7 @@ export function buildDoll(cfg: DollConfig): DollRig {
   const hipY = legLen + 0.06;
   const torsoLen = 0.5 * b.height;
   const shoulderY = hipY + torsoLen * 0.92;
-  const shoulderW = 0.16 * b.shoulders * 2;
+  const shoulderW = 0.17 * b.shoulders * 2;
 
   const torsoWrap = buildTorso(b, cfg);
   const torso = new THREE.Group();
