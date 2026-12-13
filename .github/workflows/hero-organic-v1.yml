@@ -1,9 +1,9 @@
-name: Build organic hero v1
+name: Build MPFB organic candidate
 
 on:
   pull_request:
     paths:
-      - "character-studio/blender/build_hero_v2.py"
+      - "character-studio/blender/build_mpfb_candidate.py"
       - ".github/workflows/hero-organic-v1.yml"
   workflow_dispatch:
 
@@ -13,28 +13,33 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blender and GLB exporter dependency
+      - name: Install Blender
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender python3-numpy
+          sudo apt-get install -y blender
           blender --version
-          blender -b --python-expr "import numpy; print('NumPy available:', numpy.__version__)"
-      - name: Generate hero
+      - name: Fetch MPFB2 source
         run: |
-          mkdir -p character-studio/output_v2
-          blender -b --python character-studio/blender/build_hero_v2.py
-          test -s character-studio/output_v2/hero_v2.glb
-          test -s character-studio/output_v2/hero_v2.blend
-          test -s character-studio/output_v2/hero_v2_front.png
-          test -s character-studio/output_v2/hero_v2_side.png
-          test -s character-studio/output_v2/hero_v2_back.png
+          git clone --depth 1 https://github.com/makehumancommunity/mpfb2.git /tmp/mpfb2
+          test -f /tmp/mpfb2/src/mpfb/__init__.py
+          test -f /tmp/mpfb2/src/mpfb/blender_manifest.toml
+      - name: Generate organic base and rig
+        env:
+          MPFB_SRC: /tmp/mpfb2/src
+        run: |
+          mkdir -p character-studio/output_mpfb
+          blender -b --python character-studio/blender/build_mpfb_candidate.py
+          test -s character-studio/output_mpfb/mpfb_candidate.glb
+          test -s character-studio/output_mpfb/mpfb_candidate.blend
+          test -s character-studio/output_mpfb/mpfb_candidate_front.png
+          test -s character-studio/output_mpfb/mpfb_candidate_threequarter.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: hero-organic-v1-review
-          path: character-studio/output_v2/
+          name: mpfb-organic-candidate
+          path: character-studio/output_mpfb/
           if-no-files-found: warn
           retention-days: 14
