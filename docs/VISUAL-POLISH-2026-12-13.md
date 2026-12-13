@@ -46,3 +46,10 @@ L'obiettivo di questa iterazione è intervenire sulla silhouette completa, non s
 - Il dettaglio è escluso dallo stile afro, per non alterarne la texture caratteristica.
 - Le curve usano geometrie leggere e materiale condiviso tramite cache; non sono state introdotte texture o dipendenze.
 - Da verificare visivamente con viste frontale/laterale/posteriore e durante il movimento della testa.
+
+## Quinto passaggio — lifecycle dell'anteprima 3D
+
+- `DollPreview` ora usa `disposeDoll` quando sostituisce o smonta il personaggio.
+- La pulizia libera geometrie e risorse locali (incluso l'eventuale volto fotografico) senza distruggere materiali condivisi dalla cache.
+- Questo evita accumulo di risorse WebGL durante la personalizzazione ripetuta dell'avatar.
+- Verifica automatica richiesta: typecheck, test e build; controllo visivo della preview ancora da effettuare.
