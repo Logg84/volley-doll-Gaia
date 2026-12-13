@@ -122,3 +122,16 @@ L'utente ha chiarito che il problema visivo non riguarda soltanto il viso: i cor
 7. Solo a completamento delle verifiche browser, passare alle prove concordate sullo smartphone dell'utente.
 
 Non fare merge automatici: le PR restano draft e `main` resta intatta senza consenso esplicito.
+
+
+## Rettifica stato dopo merge — 13/12/2026
+
+Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#7 come draft e `main` non aggiornata.
+
+- PR #1–#7 sono state tutte integrate in `main` tramite merge commit. La sequenza ha rispettato le dipendenze tra branch; le PR sono chiuse e `main` include stabilità, test browser, parquet, polish grafico, fix CSP fotocamera, fix IA e documentazione.
+- CI sulle integrazioni principali su `main` risultano superate.
+- PR #8 è aperta da `main` sul branch `feat/character-bc-reference`.
+- Iterazione B+C comprende cranio/mandibola rimodellati mantenendo UV, dettagli di palpebre e sopracciglia, naso/guance/orecchie, piping uniforme, ciocche e riflessi capelli, più risoluzione geometrica degli arti.
+- Lo script Playwright acquisisce il personaggio dal Camerino in tre angolazioni (frontale, tre-quarti, retro) e poi verifica la partita 2v2 e viewport mobile emulato.
+- La CI deve essere valutata sul commit HEAD più recente della PR #8, dopo la modifica dello script E2E e la documentazione.
+- Non è ancora disponibile una validazione visiva umana conclusiva degli screenshot e non è stata fatta prova su smartphone fisico. Il personaggio campione resta in lavorazione fino al confronto con la reference approvata.
