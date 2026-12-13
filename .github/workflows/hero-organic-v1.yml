@@ -2,6 +2,12 @@
 name: Build MPFB organic candidate
 
 on:
+  push:
+    branches:
+      - "feat/hero-character-organic-v1"
+    paths:
+      - "character-studio/blender/build_mpfb_candidate.py"
+      - ".github/workflows/hero-organic-v1.yml"
   pull_request:
     paths:
       - "character-studio/blender/build_mpfb_candidate.py"
