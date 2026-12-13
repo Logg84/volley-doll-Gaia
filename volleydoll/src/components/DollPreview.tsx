@@ -35,10 +35,9 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
     scene.add(rim);
 
     // pavimento morbido
-    const floor = new THREE.Mesh(
-      new THREE.CircleGeometry(2.6, 32),
-      new THREE.MeshStandardMaterial({ color: "#2c2354", roughness: 0.9 }),
-    );
+    const floorGeometry = new THREE.CircleGeometry(2.6, 32);
+    const floorMaterial = new THREE.MeshStandardMaterial({ color: "#2c2354", roughness: 0.9 });
+    const floor = new THREE.Mesh(floorGeometry, floorMaterial);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
@@ -112,15 +111,18 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
       el.removeEventListener("pointermove", move);
       el.removeEventListener("pointerup", up);
       el.removeEventListener("pointercancel", up);
-      renderer.dispose();
-      if (el.parentElement === mount) mount.removeChild(el);
-      scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
       if (rigRef.current) {
+        scene.remove(rigRef.current.root);
         disposeDoll(rigRef.current);
         rigRef.current = null;
       }
+      // La bambola libera le proprie geometrie/materiali in disposeDoll.
+      // Qui restano solo le risorse locali della scena di anteprima.
+      floor.geometry.dispose();
+      floor.material.dispose();
+      renderer.renderLists.dispose();
+      renderer.dispose();
+      if (el.parentElement === mount) mount.removeChild(el);
       sceneRef.current = null;
     };
   }, []);
