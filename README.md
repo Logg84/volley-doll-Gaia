@@ -40,19 +40,19 @@ Prototipo giocabile contro l'IA. Importato senza modifiche al codice.
 - Test logici: regole e fisica, campionato, pubblico, motion e mocap (dati simulati)
 - Home, avvio di una partita singola e rendering 3D in Chromium desktop, senza errori in console
 
-### Presenti nel codice, non verificate
-- Partita completa e campionato giocati nel browser
-- Comandi tastiera e touch
+### Presenti nel codice, non ancora verificati su dispositivi fisici
+- Partita completa e campionato giocati dall'inizio alla fine
+- Comandi tastiera, touch e gamepad standard (test automatici inclusi)
 - Camerino, "La tua faccia", "Specchio magico"
-- Motion control con fotocamera reale
-- Uso su smartphone, prestazioni
+- Motion control con fotocamera reale: gestione perdita traccia e rilascio input migliorati; test su webcam/smartphone fisici ancora da fare
+- Uso su smartphone reale, prestazioni e controller fisico
 - Guida TV (Chromecast/AirPlay)
 - Audio e musica (spenta di default)
 - Script in `scripti-verifica/` (non eseguiti)
 
 ### Assenti
-- Supporto controller/gamepad
-- Multiplayer online, account, matchmaking, classifiche online
+- Supporto controller/gamepad standard browser (stick, D-pad e azioni): implementato e coperto da test automatici; controller fisico non ancora provato
+- Multiplayer online, account e matchmaking: non implementati; architettura Worker + Durable Objects documentata in `docs/MULTIPLAYER-ARCHITECTURE.md`
 
 ## Note per l'audit
 - `scripti-verifica/bgm/compose_bgm.py` contiene percorsi assoluti dell'ambiente originale (`/home/z/...`).
