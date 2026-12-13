@@ -3,8 +3,10 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { DollRig } from "./doll";
 
+// Pin to the exact PR19 commit that publishes mpfb_candidate.glb.
+// The previous SHA (3779246...) predates the generated preview file and returned 404.
 const MODEL_URL =
-  "https://raw.githubusercontent.com/Logg84/volley-doll-Gaia/37792461266dd88d0ac950ccf66bb052c4da3cb3/character-studio/previews/mpfb_candidate.glb";
+  "https://raw.githubusercontent.com/Logg84/volley-doll-Gaia/23d37288bef882caed6ac9484df4bbd42bec28e0/character-studio/previews/mpfb_candidate.glb";
 
 type HeroBinding = {
   root: THREE.Object3D;
@@ -47,7 +49,6 @@ export async function attachHeroModel(rig: DollRig): Promise<void> {
       }
     });
 
-    // Normalizza il pivot: piedi a terra e centro del corpo sull'origine del giocatore.
     model.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(model);
     const size = bounds.getSize(new THREE.Vector3());
@@ -73,7 +74,6 @@ export async function attachHeroModel(rig: DollRig): Promise<void> {
     rig.visual.visible = false;
     bindings.set(rig, { root: model, bones, rest });
   } catch (error) {
-    // Il personaggio procedurale rimane visibile come fallback: la partita non si blocca.
     console.error("[VolleyDolls] MPFB hero load failed; using procedural doll.", error);
   }
 }
@@ -92,8 +92,6 @@ export function syncHeroModel(rig: DollRig): void {
     );
   };
 
-  // Il rig MPFB2 è più articolato: distribuiamo la posa su più segmenti
-  // per mantenere movimenti fluidi senza alterare la struttura del modello.
   apply("pelvis", rig.torso.rotation.x * 0.12, 0, rig.torso.rotation.z * 0.12);
   apply("spine_01", rig.torso.rotation.x * 0.30, 0, rig.torso.rotation.z * 0.25);
   apply("spine_02", rig.torso.rotation.x * 0.34, 0, rig.torso.rotation.z * 0.35);
