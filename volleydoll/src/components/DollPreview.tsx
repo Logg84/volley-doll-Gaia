@@ -5,9 +5,10 @@ import * as THREE from "three";
 import { buildDoll, disposeDoll, applyPhotoFace, hasPhotoFace, clearPhotoFace } from "@/game/doll";
 import type { DollConfig } from "@/game/types";
 
-export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: string | null }) {
+export default function DollPreview({ cfg, face, focus = "full" }: { cfg: DollConfig; face?: string | null; focus?: "full" | "head" }) {
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const rigRef = useRef<ReturnType<typeof buildDoll> | null>(null);
   const rotRef = useRef(0.5);
@@ -45,6 +46,7 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
     const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 50);
     camera.position.set(0, 1.24, 3.45);
     camera.lookAt(0, 1.04, 0);
+    cameraRef.current = camera;
 
     let raf = 0;
     let lastNow = performance.now();
@@ -124,6 +126,7 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
       renderer.dispose();
       if (el.parentElement === mount) mount.removeChild(el);
       sceneRef.current = null;
+      cameraRef.current = null;
     };
   }, []);
 
@@ -145,6 +148,21 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
     }
   }, [cfg, face]);
 
+
+  useEffect(() => {
+    const camera = cameraRef.current;
+    if (!camera) return;
+    if (focus === "head") {
+      camera.fov = 32;
+      camera.position.set(0, 1.58, 1.12);
+      camera.lookAt(0, 1.58, 0);
+    } else {
+      camera.fov = 36;
+      camera.position.set(0, 1.24, 3.45);
+      camera.lookAt(0, 1.04, 0);
+    }
+    camera.updateProjectionMatrix();
+  }, [focus]);
   return (
     <div className="preview-box" ref={mountRef}>
       <div className="preview-hint">Trascina per ruotare la bambola</div>
