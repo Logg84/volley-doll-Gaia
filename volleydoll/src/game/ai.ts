@@ -47,6 +47,12 @@ const DEF_POS = (side: 1 | -1, half: 0 | 1, two: boolean) =>
     ? new THREE.Vector3(half === 0 ? -1.7 : 1.7, 0, side * 6.2)
     : new THREE.Vector3(0, 0, side * 5.8);
 
+/** Normalizza una direzione di movimento: l'IA usa input unitari, non velocità in m/s. */
+export function normalizedMove(dx: number, dz: number): { x: number; z: number } {
+  const length = Math.hypot(dx, dz);
+  return length > 1e-6 ? { x: dx / length, z: dz / length } : { x: 0, z: 0 };
+}
+
 export class TeamBrain {
   private plan: TeamPlan = { receiver: -1, target: new THREE.Vector3(), intercept: null, interceptT: 0, interceptH: 0 };
   private timer = 0;
@@ -169,7 +175,8 @@ export class TeamBrain {
         const servePos = new THREE.Vector3((m.teamIdx === 0 ? -1 : 1) * 2.2, 0, side * (COURT.halfLength + 0.55));
         const d = servePos.clone().sub(m.pos);
         if (d.length() > 0.25) {
-          m.setAIMove(d.x, d.z);
+          const direction = normalizedMove(d.x, d.z);
+          m.setAIMove(direction.x, direction.z);
         } else {
           m.setAIMove(0, 0);
           this.serveTimer += dt;
