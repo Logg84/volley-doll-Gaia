@@ -86,3 +86,7 @@ Questa è una fase di modellazione procedurale, non ancora l'approvazione visiva
 - Palpebra inferiore sottile e curva, in aggiunta alla palpebra superiore.
 - Piping del colletto e bordino manica per una divisa più rifinita.
 - Le geometrie aggiuntive sono create nel rig del personaggio e liberate da `disposeDoll`.
+
+
+### Verifica visiva automatizzata del personaggio
+Lo script Playwright `volleydoll/scripts/e2e-screenshots.mjs` acquisisce ora il personaggio direttamente dal Camerino in tre angolazioni (frontale, tre-quarti e retro) prima del test partita 2v2. Verifica anche che il canvas di anteprima sia visibile e abbia dimensioni plausibili. Questi screenshot sono la base per il controllo visivo della reference; non sostituiscono il test sul dispositivo fisico.
