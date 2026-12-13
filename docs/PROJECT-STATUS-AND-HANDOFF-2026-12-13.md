@@ -122,3 +122,8 @@ L'utente ha chiarito che il problema visivo non riguarda soltanto il viso: i cor
 7. Solo a completamento delle verifiche browser, passare alle prove concordate sullo smartphone dell'utente.
 
 Non fare merge automatici: le PR restano draft e `main` resta intatta senza consenso esplicito.
+
+
+## Fotocamera — gestione interruzione traccia (13/12/2026)
+
+Nel componente `MotionCam` la perdita di una traccia video attiva ora rilascia immediatamente tutti i tasti virtuali e il movimento, cancella la posa memorizzata e mostra un messaggio esplicito con possibilità di riavvio. Allo smontaggio vengono inoltre svuotati i timer dei gesti e cancellata la posa. Questo copre revoca permessi, sensore occupato da un'altra app e interruzioni del sistema operativo; la prova fisica su smartphone resta da fare.
