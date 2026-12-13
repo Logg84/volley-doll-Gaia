@@ -20,7 +20,7 @@ const assert = (cond: boolean, msg: string) => {
   r.teamNames = ["A", "B"];
   r.startMatch(0);
   for (let i = 0; i < 24; i++) r.rallyPoint({ winner: 0, reason: "", detail: "" });
-  assert(r.score[0] === 24 && r.phase === "await-serve" || true, "punteggio in corso");
+  assert(r.score[0] === 24 && r.score[1] === 0 && r.phase === "await-serve", "punteggio in corso a 24-0");
   // 25° punto senza 2 di vantaggio: B ne ha 0, quindi set finito
   const res = r.rallyPoint({ winner: 0, reason: "", detail: "" });
   assert(res.setEnded, "set vinto a 25-0");
