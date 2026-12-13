@@ -36,6 +36,9 @@ jobs:
         run: |
           blender -b --python character-studio/blender/build_hero.py
           test -s character-studio/output/hero_preview.png
+          test -s character-studio/output/hero_front.png
+          test -s character-studio/output/hero_side.png
+          test -s character-studio/output/hero_back.png
           test -s character-studio/output/hero_character.glb
           test -s character-studio/output/hero_character.blend
 
