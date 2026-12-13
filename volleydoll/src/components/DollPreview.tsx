@@ -11,7 +11,7 @@ export default function DollPreview({ cfg, face, focus = "full" }: { cfg: DollCo
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const rigRef = useRef<ReturnType<typeof buildDoll> | null>(null);
-  const rotRef = useRef(0.5);
+  const rotRef = useRef(0);
   const dragRef = useRef<{ on: boolean; x: number; lastX: number }>({ on: false, x: 0, lastX: 0 });
 
   useEffect(() => {
@@ -70,7 +70,8 @@ export default function DollPreview({ cfg, face, focus = "full" }: { cfg: DollCo
       t += dt;
       const rig = rigRef.current;
       if (rig) {
-        if (!dragRef.current.on) rotRef.current += dt * 0.35;
+        // Vista frontale stabile per valutare volto e simmetria; la rotazione
+        // resta interamente controllabile tramite trascinamento.
         rig.root.rotation.y = rotRef.current;
         // posa da provino: rilassata, gomiti morbidi
         rig.armL.group.rotation.x = -0.32 + Math.sin(t * 1.1) * 0.05;
