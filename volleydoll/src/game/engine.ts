@@ -293,6 +293,8 @@ export class GameEngine {
     this.input.detach();
     window.removeEventListener("resize", this.onResize);
     EngineGlobals.trigger = null;
+    // Evita che il hook di debug mantenga in vita il motore dopo lo smontaggio.
+    delete (window as unknown as Record<string, unknown>).__vdDebug;
     for (const p of this.players) {
       p.rig.root.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
