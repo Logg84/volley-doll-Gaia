@@ -112,7 +112,8 @@ function shapedTorsoGeometry(profile: THREE.Vector2[], radialSegments = 48): THR
   for (let ring = 0; ring < profile.length; ring++) {
     const point = profile[ring];
     const t = (point.y - minY) / Math.max(0.0001, maxY - minY);
-    const depth = t < 0.28 ? 0.78 : t < 0.58 ? 0.72 : t < 0.88 ? 0.84 : 0.76;
+    // Profondità continua: evita cambi di sezione a gradino sul busto.
+    const depth = 0.76 + 0.075 * Math.sin(Math.PI * t) + 0.018 * Math.sin(2 * Math.PI * t);
     for (let i = 0; i <= radialSegments; i++) {
       const angle = (i / radialSegments) * Math.PI * 2;
       positions.push(Math.cos(angle) * point.x, point.y, Math.sin(angle) * point.x * depth);
@@ -153,23 +154,14 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
     V2(shoulderR * 0.55, L + 0.015),
     V2(0.05, L + 0.03),
   ];
-  const geo = shapedTorsoGeometry(pts, 48);
+  // Interpolazione della sezione: silhouette continua, senza anelli rigidi.
+  const smoothProfile = new THREE.SplineCurve(pts).getPoints((pts.length - 1) * 5);
+  const geo = shapedTorsoGeometry(smoothProfile, 48);
   const torsoMesh = new THREE.Mesh(geo, mat(cfg.outfit.jersey, { flat: true }));
   torsoMesh.castShadow = true;
 
-  // petto: la maglia segue la forma del busto — due sporgenze dolci ai lati,
-  // leggermente accennate (reggiseno sportivo), non una palla al centro
-  const busts: THREE.Mesh[] = [];
-  for (const s of [-1, 1]) {
-    const bust = new THREE.Mesh(
-      new THREE.SphereGeometry(chestR * 0.22, 18, 12),
-      mat(cfg.outfit.jersey, { flat: true }),
-    );
-    bust.scale.set(1.18, 0.88, 0.42);
-    bust.position.set(s * chestR * 0.4, 0.72 * L, chestR * 0.82);
-    bust.castShadow = true;
-    busts.push(bust);
-  }
+  // Il volume del torace è integrato nella superficie continua della maglia:
+  // niente sfere sovrapposte che sembrano elementi separati.
 
   // colletto: raccordo maglia-collo
   const collar = new THREE.Mesh(
@@ -208,7 +200,7 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   const accent = cfg.outfit.jerseyAccent;
 
   const g = new THREE.Group();
-  g.add(torsoMesh, ...busts, shorts, waistband, collar, collarPiping);
+  g.add(torsoMesh, shorts, waistband, collar, collarPiping);
   // torso ellittico: più profondo davanti-dietro che largo, come un corpo vero
   g.scale.z = 1.13;
 
@@ -562,11 +554,15 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
     const y = headPositions.getY(i);
     const z = headPositions.getZ(i);
     const ny = y / headR;
-    const jawT = Math.max(0, Math.min(1, (ny + 1) / 0.82));
-    const foreheadT = Math.max(0, Math.min(1, (ny - 0.52) / 0.48));
-    const width = (0.78 + jawT * 0.22) * (1 - foreheadT * 0.035);
-    const depth = 0.96 + jawT * 0.04;
-    headPositions.setXYZ(i, x * width, y, z * depth);
+    // Silhouette cranio/mandibola: mascella rastremata, zigomi appena più
+    // larghi e fronte morbida. La forma resta una sola mesh continua.
+    const jawT = THREE.MathUtils.smoothstep(ny, -0.92, -0.12);
+    const cheekT = Math.exp(-Math.pow((ny + 0.08) / 0.34, 2));
+    const foreheadT = THREE.MathUtils.smoothstep(ny, 0.42, 0.96);
+    const width = 0.69 + jawT * 0.27 + cheekT * 0.045 - foreheadT * 0.025;
+    const depth = 0.94 + jawT * 0.045 + cheekT * 0.018;
+    const facePlane = Math.max(0, z) * Math.max(0, 1 - Math.abs(ny) * 0.55);
+    headPositions.setXYZ(i, x * width, y, z * depth + facePlane * headR * 0.012);
   }
   headGeometry.computeVertexNormals();
   const headMesh = new THREE.Mesh(headGeometry, mat(cfg.skin, { rough: 0.76 }));
@@ -574,13 +570,7 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   headMesh.castShadow = true;
   g.add(headMesh);
 
-  // mento e mascella: la testa non è più una semplice palla
-  const chin = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.5, 12, 9), mat(cfg.skin, { rough: 0.76 }));
-  chin.scale.set(0.88, 0.82, 0.95);
-  chin.position.set(0, -headR * 0.6, headR * 0.48);
-  chin.castShadow = true;
-  g.add(chin);
-  parts.push(chin);
+  // Mento e mandibola sono parte della mesh del cranio: nessuna seconda sfera.
 
   // Ponte nasale e punta: profilo delicato, leggibile anche a distanza.
   const noseBridge = new THREE.Mesh(
@@ -598,18 +588,7 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   g.add(noseBridge, nose);
   parts.push(noseBridge, nose);
 
-  // Guance morbide e raccordo mandibola: volumi sottili, non guance sferiche.
-  for (const side of [-1, 1]) {
-    const cheek = new THREE.Mesh(
-      new THREE.SphereGeometry(headR * 0.18, 16, 12),
-      mat(cfg.skin, { rough: 0.76 }),
-    );
-    cheek.scale.set(1.12, 0.72, 0.42);
-    cheek.position.set(side * headR * 0.52, -headR * 0.2, headR * 0.78);
-    cheek.castShadow = true;
-    g.add(cheek);
-    parts.push(cheek);
-  }
+  // Zigomi incorporati nella deformazione del cranio; il blush resta leggero.
 
   // Orecchie con conca interna, sempre visibili anche con foto-volto.
   for (const side of [-1, 1]) {
