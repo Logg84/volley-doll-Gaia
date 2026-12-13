@@ -1,6 +1,7 @@
 import bpy, os, sys, math, importlib
 from mathutils import Vector
 
+# MPFB2 organic-base validation pass; no generated model is merged automatically.
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 MPFB_SRC = os.environ.get("MPFB_SRC", "")
 OUT = os.path.join(ROOT, "output_mpfb")
