@@ -41,6 +41,7 @@ jobs:
           test -s character-studio/output/hero_back.png
           test -s character-studio/output/hero_character.glb
           test -s character-studio/output/hero_character.blend
+          blender -b character-studio/output/hero_character.blend --python character-studio/blender/validate_hero.py
 
       - name: Upload generated review assets
         if: always()
