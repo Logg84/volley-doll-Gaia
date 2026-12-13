@@ -94,6 +94,13 @@ export interface DollRig {
 
 const V2 = (r: number, y: number) => new THREE.Vector2(r, y);
 
+// Profilo anatomico semplice per segmenti articolati: più volume vicino
+// alle inserzioni muscolari e rastremazione progressiva verso gomiti/ginocchia.
+function taperedLimbGeometry(length: number, radius: number, profile: readonly [number, number][]): THREE.LatheGeometry {
+  const points = profile.map(([along, width]) => V2(radius * width, (along - 0.5) * length));
+  return new THREE.LatheGeometry(points, 18);
+}
+
 function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Group; top: number; bottom: number; shoulderW: number } {
   const L = 0.5 * b.height; // lunghezza torso
   const hipsR = 0.139 * b.hips;
@@ -115,7 +122,7 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
     V2(shoulderR * 0.55, L + 0.015),
     V2(0.05, L + 0.03),
   ];
-  const geo = new THREE.LatheGeometry(pts, 22);
+  const geo = new THREE.LatheGeometry(pts, 40);
   const torsoMesh = new THREE.Mesh(geo, mat(cfg.outfit.jersey, { flat: true }));
   torsoMesh.castShadow = true;
 
@@ -124,11 +131,11 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   const busts: THREE.Mesh[] = [];
   for (const s of [-1, 1]) {
     const bust = new THREE.Mesh(
-      new THREE.SphereGeometry(chestR * 0.28, 14, 10),
+      new THREE.SphereGeometry(chestR * 0.22, 18, 12),
       mat(cfg.outfit.jersey, { flat: true }),
     );
-    bust.scale.set(1.1, 0.9, 0.6);
-    bust.position.set(s * chestR * 0.38, 0.72 * L, chestR * 0.885);
+    bust.scale.set(1.18, 0.88, 0.42);
+    bust.position.set(s * chestR * 0.4, 0.72 * L, chestR * 0.82);
     bust.castShadow = true;
     busts.push(bust);
   }
@@ -265,7 +272,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   g.add(deltoid);
 
   const upperMesh = new THREE.Mesh(
-    new THREE.CapsuleGeometry(upperR, upper - upperR * 2, 5, 14),
+    taperedLimbGeometry(upper, upperR, [[0, 0.68], [0.12, 0.86], [0.34, 1.02], [0.62, 1.08], [0.86, 0.9], [1, 0.72]]),
     mat(cfg.skin, { flat: true }),
   );
   upperMesh.position.y = -upper / 2;
@@ -290,7 +297,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   elbow.add(elbowBall);
 
   const lowerMesh = new THREE.Mesh(
-    new THREE.CapsuleGeometry(upperR * 0.95, lower - upperR * 2, 5, 14),
+    taperedLimbGeometry(lower, upperR * 0.95, [[0, 0.64], [0.14, 0.78], [0.42, 0.92], [0.68, 0.96], [0.88, 0.78], [1, 0.58]]),
     mat(cfg.skin, { flat: true }),
   );
   lowerMesh.position.y = -lower / 2;
@@ -358,7 +365,7 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
   hipCap.castShadow = true;
   g.add(hipCap);
 
-  const thighMesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, thigh - r, 5, 14), mat(cfg.skin, { flat: true }));
+  const thighMesh = new THREE.Mesh(taperedLimbGeometry(thigh, r, [[0, 0.68], [0.12, 0.9], [0.34, 1.12], [0.62, 1.08], [0.84, 0.88], [1, 0.7]]), mat(cfg.skin, { flat: true }));
   thighMesh.position.y = -thigh / 2;
   thighMesh.castShadow = true;
 
@@ -385,7 +392,7 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
   kneeBall.castShadow = true;
   knee.add(kneeBall);
 
-  const shinMesh = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.95, shin - r, 5, 14), mat(cfg.skin, { flat: true }));
+  const shinMesh = new THREE.Mesh(taperedLimbGeometry(shin, r * 0.95, [[0, 0.62], [0.12, 0.78], [0.34, 0.98], [0.56, 1.12], [0.78, 0.92], [1, 0.68]]), mat(cfg.skin, { flat: true }));
   shinMesh.position.y = -shin / 2;
   shinMesh.castShadow = true;
 
