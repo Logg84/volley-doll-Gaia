@@ -169,3 +169,9 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - Rimosse le spalline sferiche aggiuntive e il deltoide sovradimensionato: il raccordo spalla-braccio è affidato alla geometria del busto e alla manica rastremata. Ridimensionati gli occhi per mantenerli espressivi ma non sporgenti in modo caricaturale.
 
 - Rafforzata la silhouette atletica aumentando moderatamente spalle/torace e fianchi e stringendo la vita; fascia vita ridotta a un piping sottile. Allungata la coda alta e resa più naturale la posa di anteprima con gomiti leggermente piegati.
+
+
+### Preview mirata per il volto e i capelli
+- Nel Camerino, selezionando le schede **Viso** o **Capelli**, la camera della preview passa automaticamente a un'inquadratura ravvicinata della testa; Corpo e Outfit mantengono la vista completa.
+- Il test browser acquisisce ora anche screenshot dedicati a volto e capelli, oltre alle tre viste del personaggio completo.
+- La modifica rende possibile valutare separatamente proporzioni del volto, occhi, frangia e acconciature senza perdere la vista generale.
