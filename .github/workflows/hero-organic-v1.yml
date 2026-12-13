@@ -38,6 +38,8 @@ jobs:
           /opt/blender-4.2.0-linux-x64/blender --command extension install-file -r user_default -e "$PACKAGE"
           /opt/blender-4.2.0-linux-x64/blender --command extension list
       - name: Generate organic base and rig
+        env:
+          MPFB_SRC: /tmp/mpfb2/src
         run: |
           mkdir -p character-studio/output_mpfb
           /opt/blender-4.2.0-linux-x64/blender -b --python character-studio/blender/build_mpfb_candidate.py
