@@ -1,7 +1,7 @@
 // ============ Motore di gioco VolleyDolls ============
 import * as THREE from "three";
 import type { DollAction } from "./doll";
-import { buildDoll, DollAnimator, applyPhotoFace } from "./doll";
+import { buildDoll, DollAnimator, applyPhotoFace, disposeDoll } from "./doll";
 import type { DollConfig, HudState, MatchConfig, MatchPhase } from "./types";
 import { buildArena, buildLandingMarker, buildPlayerRing, buildLights, type ArenaWithBall, type LandingMarker, type PlayerRing } from "./arena";
 import { COURT, PHYS, RULES } from "./constants";
@@ -295,11 +295,7 @@ export class GameEngine {
     EngineGlobals.trigger = null;
     // Evita che il hook di debug mantenga in vita il motore dopo lo smontaggio.
     delete (window as unknown as Record<string, unknown>).__vdDebug;
-    for (const p of this.players) {
-      p.rig.root.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
-    }
+    for (const p of this.players) disposeDoll(p.rig);
     this.arena?.dispose();
     this.marker?.dispose();
     this.playerRing?.dispose();
