@@ -554,14 +554,16 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   const parts: THREE.Object3D[] = [];
   pivot.position.y = neckBaseY;
 
-  const headR = 0.132 * cfg.body.head;
+  const headR = 0.145 * cfg.body.head;
   const neckLen = headR * 0.92;
   const faceY = neckLen + headR * 0.9;
 
   // ---- collo ----
   const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(headR * 0.32, headR * 0.48, neckLen + 0.06, 16),
-    mat(cfg.skin, { flat: true }),
+    taperedLimbGeometry(neckLen + 0.08, headR * 0.42, [
+      [0, 1.08], [0.18, 1.0], [0.52, 0.84], [0.84, 0.78], [1, 0.84],
+    ]),
+    mat(cfg.skin, { rough: 0.78 }),
   );
   neck.position.y = neckLen / 2 - 0.01;
   neck.castShadow = true;
