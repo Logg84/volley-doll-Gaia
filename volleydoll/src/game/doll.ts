@@ -147,6 +147,12 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   );
   collar.position.y = L + 0.016;
   collar.castShadow = true;
+  const collarPiping = new THREE.Mesh(
+    new THREE.TorusGeometry(shoulderR * 0.55, 0.008, 6, 24),
+    mat(cfg.outfit.jerseyAccent, { rough: 0.72 }),
+  );
+  collarPiping.rotation.x = Math.PI / 2;
+  collarPiping.position.y = L + 0.018;
 
   // pantaloncini: guscio sulla parte bassa
   const shortsPts = [
@@ -171,7 +177,7 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   const accent = cfg.outfit.jerseyAccent;
 
   const g = new THREE.Group();
-  g.add(torsoMesh, ...busts, shorts, waistband, collar);
+  g.add(torsoMesh, ...busts, shorts, waistband, collar, collarPiping);
   // torso ellittico: più profondo davanti-dietro che largo, come un corpo vero
   g.scale.z = 1.13;
 
@@ -294,6 +300,12 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
     mat(cfg.outfit.jersey, { flat: true }),
   );
   sleeve.position.y = -upper * 0.26;
+  const sleeveCuff = new THREE.Mesh(
+    new THREE.TorusGeometry(upperR * 1.28, upperR * 0.12, 6, 16),
+    mat(cfg.outfit.jerseyAccent, { rough: 0.78 }),
+  );
+  sleeveCuff.rotation.x = Math.PI / 2;
+  sleeveCuff.position.y = -upper * 0.54;
 
   const elbow = new THREE.Group();
   elbow.position.y = -upper;
@@ -367,7 +379,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
     elbow.add(wb);
   }
 
-  g.add(upperMesh, sleeve, elbow);
+  g.add(upperMesh, sleeve, sleeveCuff, elbow);
   return { group: g, sub: elbow, len: armLen };
 }
 
