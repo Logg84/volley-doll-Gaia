@@ -143,3 +143,11 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - Lo screenshot E2E del Camerino ora mostra solo il personaggio che si sta valutando.
 
 - Ingrandita moderatamente l'inquadratura della preview del Camerino (camera da 4,05 a 3,45 unità) per rendere il personaggio più leggibile e facilitare il controllo dei dettagli sullo schermo.
+
+
+### Terza passata di silhouette atletica
+- Il busto usa ora sezioni ellittiche con profondità differenziata tra bacino, vita, torace e spalle; non più una sezione circolare uniforme.
+- Aumentata la risoluzione radiale degli arti e rimodellate le maniche con profili rastremati.
+- Ridotti e appiattiti i volumi sferici di spalle e ginocchia per attenuare l'effetto articolazione a pallina.
+- Scarpe sportive allungate con suola più ampia e piccoli lacci in rilievo.
+- Questa passata mira a rendere la silhouette più atletica e continua; da verificare sugli screenshot aggiornati.
