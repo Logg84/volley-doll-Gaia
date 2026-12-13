@@ -878,18 +878,33 @@ function addHair(g: THREE.Group, style: HairStyle, color: string, headR: number)
 
   // frangia a tre ciocche: separate e spazzate ai lati
   const fringe = new THREE.Group();
-  const bumps: [number, number, number, number][] = [
-    [-0.46, -0.05, 0.85, -0.22],
-    [0, 0.07, 1.06, 0],
-    [0.46, -0.05, 0.85, 0.22],
+  const bangs: THREE.Vector3[][] = [
+    [
+      new THREE.Vector3(-0.58 * headR, 0.78 * headR, 0.62 * headR),
+      new THREE.Vector3(-0.52 * headR, 0.62 * headR, 0.82 * headR),
+      new THREE.Vector3(-0.34 * headR, 0.43 * headR, 0.9 * headR),
+      new THREE.Vector3(-0.18 * headR, 0.46 * headR, 0.91 * headR),
+    ],
+    [
+      new THREE.Vector3(-0.08 * headR, 0.9 * headR, 0.62 * headR),
+      new THREE.Vector3(0.04 * headR, 0.69 * headR, 0.86 * headR),
+      new THREE.Vector3(0.05 * headR, 0.48 * headR, 0.94 * headR),
+      new THREE.Vector3(0.02 * headR, 0.38 * headR, 0.92 * headR),
+    ],
+    [
+      new THREE.Vector3(0.58 * headR, 0.78 * headR, 0.62 * headR),
+      new THREE.Vector3(0.52 * headR, 0.62 * headR, 0.82 * headR),
+      new THREE.Vector3(0.34 * headR, 0.43 * headR, 0.9 * headR),
+      new THREE.Vector3(0.18 * headR, 0.46 * headR, 0.91 * headR),
+    ],
   ];
-  for (const [bx, dy, sc, rz] of bumps) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.33, 12, 9), hm);
-    b.scale.set(sc, 0.62, 0.75);
-    b.position.set(bx * headR, headR * 0.6 + dy * headR, headR * 0.72);
-    b.rotation.set(0.5, 0, rz);
-    b.castShadow = true;
-    fringe.add(b);
+  for (const points of bangs) {
+    const bang = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 14, headR * 0.09, 8, false),
+      hm,
+    );
+    bang.castShadow = true;
+    fringe.add(bang);
   }
 
   // ciocca laterale che incornicia il viso
