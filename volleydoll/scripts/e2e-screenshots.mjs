@@ -33,6 +33,16 @@ try {
   await page.locator("canvas.game-canvas").waitFor({ state: "visible", timeout: 20_000 });
   await page.waitForFunction(() => typeof window.__vdDebug === "function", { timeout: 20_000 });
 
+  // Il test deve provare il caricamento del modello 3D, non solo l'avvio del gioco.
+  await page.waitForFunction(() => {
+    const s = window.__vdHeroModelStatus;
+    return !!s && (s.failed > 0 || s.loaded >= 4);
+  }, { timeout: 30_000 });
+  const heroStatus = await page.evaluate(() => window.__vdHeroModelStatus ?? null);
+  if (!heroStatus || heroStatus.loaded !== 4 || heroStatus.failed !== 0) {
+    throw new Error(`Modello MPFB2 non caricato su tutte le giocatrici: ${JSON.stringify(heroStatus)}`);
+  }
+
   const assertTwoPerTeam = (snapshot, label) => {
     if (!snapshot || !Array.isArray(snapshot.players)) throw new Error(`${label}: snapshot del motore non disponibile`);
     if (snapshot.players.length !== 4) {
@@ -93,7 +103,7 @@ try {
 
   console.log(JSON.stringify({
     result: "PASS",
-    phase: state.phase,
+    phase: state.phase,\n    heroModels: heroStatus,
     initialPositions: initialState.players.map((player) => ({ team: player.team, index: player.idx, position: player.pos })),
     players: state.players.map((player) => ({
       team: player.team,
