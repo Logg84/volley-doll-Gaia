@@ -38,3 +38,29 @@ jobs:
         run: npm test
       - name: Production build
         run: npm run build
+      - name: Install Playwright for browser verification
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Start local game
+        run: |
+          npm run dev -- --hostname 127.0.0.1 > /tmp/volleydolls-next.log 2>&1 &
+          echo $! > /tmp/volleydolls-next.pid
+          for i in $(seq 1 60); do
+            if curl --silent --fail http://127.0.0.1:3000 > /dev/null; then
+              exit 0
+            fi
+            sleep 2
+          done
+          cat /tmp/volleydolls-next.log
+          exit 1
+      - name: 2v2 gameplay smoke test and screenshots
+        run: node scripts/e2e-screenshots.mjs
+      - name: Upload browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: volleydolls-browser-screenshots
+          path: volleydoll/artifacts/browser/
+          if-no-files-found: warn
+          retention-days: 14
