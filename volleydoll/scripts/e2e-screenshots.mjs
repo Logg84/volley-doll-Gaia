@@ -32,27 +32,60 @@ try {
   await page.getByRole("button", { name: /Inizia la partita/ }).click();
   await page.locator("canvas.game-canvas").waitFor({ state: "visible", timeout: 20_000 });
   await page.waitForFunction(() => typeof window.__vdDebug === "function", { timeout: 20_000 });
-  await page.waitForTimeout(2500);
 
-  const state = await page.evaluate(() => window.__vdDebug(true));
-  if (!state || !Array.isArray(state.players)) throw new Error("Snapshot del motore non disponibile");
-  if (state.players.length !== 4) {
-    throw new Error(`Attesi 4 giocatori nel 2v2, rilevati ${state.players.length}`);
-  }
-
-  for (const team of [0, 1]) {
-    const pair = state.players.filter((player) => player.team === team);
-    if (pair.length !== 2) throw new Error(`Squadra ${team}: attesi 2 giocatori, rilevati ${pair.length}`);
-    const dx = pair[0].pos[0] - pair[1].pos[0];
-    const dz = pair[0].pos[2] - pair[1].pos[2];
-    const distance = Math.hypot(dx, dz);
-    if (distance < 1.2) {
-      throw new Error(`Possibile sovrapposizione squadra ${team}: distanza iniziale ${distance.toFixed(2)} m`);
+  const assertTwoPerTeam = (snapshot, label) => {
+    if (!snapshot || !Array.isArray(snapshot.players)) throw new Error(`${label}: snapshot del motore non disponibile`);
+    if (snapshot.players.length !== 4) {
+      throw new Error(`${label}: attesi 4 giocatori nel 2v2, rilevati ${snapshot.players.length}`);
     }
-  }
+    for (const team of [0, 1]) {
+      const pair = snapshot.players.filter((player) => player.team === team);
+      if (pair.length !== 2) throw new Error(`${label}: squadra ${team}, attesi 2 giocatori, rilevati ${pair.length}`);
+      const dx = pair[0].pos[0] - pair[1].pos[0];
+      const dz = pair[0].pos[2] - pair[1].pos[2];
+      const distance = Math.hypot(dx, dz);
+      if (distance < 1.2) {
+        throw new Error(`${label}: possibile sovrapposizione squadra ${team}, distanza ${distance.toFixed(2)} m`);
+      }
+    }
+  };
 
-  await page.screenshot({ path: `${out}/02-match-2v2.png`, fullPage: true });
-  await page.screenshot({ path: `${out}/03-match-2v2-viewport.png` });
+  // Controllo immediato all'avvio, prima che l'IA completi la formazione.
+  const initialState = await page.evaluate(() => window.__vdDebug(true));
+  assertTwoPerTeam(initialState, "Posizionamento iniziale");
+  await page.screenshot({ path: `${out}/02-match-2v2-start.png`, fullPage: true });
+
+  // Controllo anche dopo che l'IA ha avuto il tempo di prendere posizione.
+  await page.waitForTimeout(2500);
+  const state = await page.evaluate(() => window.__vdDebug(true));
+  assertTwoPerTeam(state, "Posizionamento dopo 2,5 secondi");
+
+  await page.screenshot({ path: `${out}/03-match-2v2.png`, fullPage: true });
+  await page.screenshot({ path: `${out}/04-match-2v2-viewport.png` });
+
+  // Smoke test responsive su smartphone: menu, avvio partita e canvas.
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    isMobile: true,
+    hasTouch: true,
+  });
+  mobile.on("pageerror", (error) => errors.push(`mobile: ${error.message}`));
+  mobile.on("console", (message) => {
+    if (message.type() === "error") errors.push(`mobile: ${message.text()}`);
+  });
+  await mobile.goto(baseURL, { waitUntil: "networkidle", timeout: 60_000 });
+  await mobile.screenshot({ path: `${out}/05-mobile-home.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
+  await mobile.getByRole("button", { name: /Partita singola/ }).click();
+  await mobile.getByRole("button", { name: /Inizia la partita/ }).click();
+  const mobileCanvas = mobile.locator("canvas.game-canvas");
+  await mobileCanvas.waitFor({ state: "visible", timeout: 20_000 });
+  const canvasBox = await mobileCanvas.boundingBox();
+  if (!canvasBox || canvasBox.width < 300 || canvasBox.height < 500) {
+    throw new Error(`Canvas mobile non correttamente dimensionato: ${JSON.stringify(canvasBox)}`);
+  }
+  await mobile.screenshot({ path: `${out}/06-mobile-match.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
+  await mobile.close();
 
   if (errors.length) {
     throw new Error(`Errori browser: ${errors.slice(0, 5).join(" | ")}`);
@@ -61,13 +94,14 @@ try {
   console.log(JSON.stringify({
     result: "PASS",
     phase: state.phase,
+    initialPositions: initialState.players.map((player) => ({ team: player.team, index: player.idx, position: player.pos })),
     players: state.players.map((player) => ({
       team: player.team,
       index: player.idx,
       user: player.user,
       position: player.pos,
     })),
-    screenshots: [`${out}/01-home.png`, `${out}/02-match-2v2.png`, `${out}/03-match-2v2-viewport.png`],
+    screenshots: [`${out}/01-home.png`, `${out}/02-match-2v2-start.png`, `${out}/03-match-2v2.png`, `${out}/04-match-2v2-viewport.png`, `${out}/05-mobile-home.png`, `${out}/06-mobile-match.png`],
   }, null, 2));
 } catch (error) {
   await page.screenshot({ path: `${out}/99-failure.png`, fullPage: true }).catch(() => {});

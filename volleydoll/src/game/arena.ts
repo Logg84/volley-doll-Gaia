@@ -19,17 +19,81 @@ function line(w: number, h: number, d: number, x: number, y: number, z: number):
   return m;
 }
 
+/** Texture procedurale per il parquet: evita superfici piatte senza asset esterni. */
+function buildWoodFloorTexture(): THREE.CanvasTexture {
+  const size = 1024;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Impossibile creare la texture del parquet");
+
+  const palette = ["#9a6038", "#a96c40", "#b47748", "#8e5734", "#ad7044", "#99613b"];
+  ctx.fillStyle = "#98613b";
+  ctx.fillRect(0, 0, size, size);
+
+  const plankH = 64;
+  for (let row = 0; row < size / plankH; row++) {
+    const y = row * plankH;
+    const offset = row % 2 === 0 ? 0 : -128;
+    let x = offset;
+    let segment = 0;
+    while (x < size) {
+      const widths = [250, 190, 280, 220, 160];
+      const width = widths[(row * 3 + segment) % widths.length];
+      const left = x;
+      const color = palette[(row * 5 + segment * 2) % palette.length];
+      ctx.fillStyle = color;
+      ctx.fillRect(left + 1, y + 1, width - 2, plankH - 2);
+
+      // Venature leggere e irregolari, quasi invisibili a distanza di gioco.
+      ctx.strokeStyle = "rgba(54, 28, 14, 0.10)";
+      ctx.lineWidth = 1;
+      for (let grain = 0; grain < 5; grain++) {
+        const gy = y + 9 + grain * 10 + ((row + segment + grain) % 4);
+        ctx.beginPath();
+        ctx.moveTo(left + 8, gy);
+        ctx.bezierCurveTo(left + width * 0.28, gy - 3, left + width * 0.66, gy + 3, left + width - 8, gy);
+        ctx.stroke();
+      }
+      ctx.fillStyle = "rgba(255, 218, 164, 0.12)";
+      ctx.fillRect(left + 2, y + 2, width - 4, 2);
+      ctx.fillStyle = "rgba(36, 18, 8, 0.22)";
+      ctx.fillRect(left + 1, y + plankH - 3, width - 2, 2);
+
+      x += width;
+      segment++;
+    }
+    ctx.fillStyle = "rgba(45, 25, 14, 0.35)";
+    ctx.fillRect(0, y, size, 2);
+  }
+
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 2.4);
+  texture.anisotropy = 4;
+  return texture;
+}
+
 export function buildArena(fanColors?: { home: string; away: string }): Arena & { ball: THREE.Mesh } {
   const g = new THREE.Group();
   const disposables: (THREE.BufferGeometry | THREE.Material | THREE.Texture)[] = [];
 
-  // ---- pavimento palestra ----
-  const hallMat = new THREE.MeshStandardMaterial({ color: "#a8763e", roughness: 0.9 });
+  // ---- parquet palestra: tavole e venature procedurali ----
+  const woodTex = buildWoodFloorTexture();
+  const hallMat = new THREE.MeshStandardMaterial({
+    color: "#ffffff",
+    map: woodTex,
+    roughness: 0.78,
+    metalness: 0.015,
+  });
   const hall = new THREE.Mesh(new THREE.BoxGeometry(46, 0.3, 56), hallMat);
   hall.position.y = -0.16;
   hall.receiveShadow = true;
   g.add(hall);
-  disposables.push(hall.geometry, hallMat);
+  disposables.push(hall.geometry, hallMat, woodTex);
 
   // ---- campo: superficie blu con zone d'attacco più chiare ----
   const courtMat = new THREE.MeshStandardMaterial({ color: "#3d7bd6", roughness: 0.8 });
