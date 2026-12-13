@@ -175,3 +175,8 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - Nel Camerino, selezionando le schede **Viso** o **Capelli**, la camera della preview passa automaticamente a un'inquadratura ravvicinata della testa; Corpo e Outfit mantengono la vista completa.
 - Il test browser acquisisce ora anche screenshot dedicati a volto e capelli, oltre alle tre viste del personaggio completo.
 - La modifica rende possibile valutare separatamente proporzioni del volto, occhi, frangia e acconciature senza perdere la vista generale.
+
+
+## Fotocamera — gestione interruzione traccia (13/12/2026)
+
+Nel componente `MotionCam` la perdita di una traccia video attiva ora rilascia immediatamente tutti i tasti virtuali e il movimento, cancella la posa memorizzata e mostra un messaggio esplicito con possibilità di riavvio. Allo smontaggio vengono inoltre svuotati i timer dei gesti e cancellata la posa. Questo copre revoca permessi, sensore occupato da un'altra app e interruzioni del sistema operativo; la prova fisica su smartphone resta da fare.
