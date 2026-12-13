@@ -1,0 +1,10 @@
+import { chromium } from "playwright";
+const browser = await chromium.launch();
+const page = await browser.newPage();
+const errs = [];
+page.on("pageerror", (e) => errs.push(String(e).slice(0, 120)));
+await page.goto("https://volleydolls-eqqy.zai-ai.site", { waitUntil: "networkidle" });
+const ok = await page.getByRole("button", { name: /La tua faccia/ }).count();
+await page.screenshot({ path: "/tmp/vd-live.png" });
+console.log("live: pulsante faccia =", ok, "| errori:", errs.length ? errs.slice(0, 3) : "nessuno");
+await browser.close();

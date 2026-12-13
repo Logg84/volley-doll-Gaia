@@ -1,0 +1,315 @@
+"use client";
+// ============ Modalità Telecamera: il tuo corpo comanda la giocatrice ============
+// Fotocamera (posteriore se c'è, altrimenti frontale) → MediaPipe Pose →
+// MotionGestures → InputSystem del motore, passando dalle stesse API dei
+// controlli touch: il motore non sa distinguere joystick e corpo umano.
+// Appoggia il telefono (o punta la fotocamera), guarda la TV trasmessa e muoviti.
+import { useCallback, useEffect, useRef, useState } from "react";
+import type { InputSystem } from "@/game/input";
+import {
+  openCamera, stopCamera, detectPose, getPoseLandmarker, cameraSupported, type Lm,
+} from "@/game/vision";
+import { MotionGestures, type MotionResult } from "@/game/motion";
+
+// connessioni dello scheletro disegnate sulla mini-preview
+const BONES: [number, number][] = [
+  [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
+  [23, 24], [23, 25], [25, 27], [24, 26], [26, 28],
+  [11, 23], [12, 24], [0, 11], [0, 12],
+];
+
+export type MotionUiStatus = "no-cam" | "no-vision" | "wait" | "calibrating" | "tracking" | "lost";
+
+export default function MotionCam({ input, onClose }: { input: InputSystem; onClose: () => void }) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const skelRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const deadRef = useRef(false);
+  const rafRef = useRef(0);
+  const gesturesRef = useRef(new MotionGestures());
+  const lastVideoT = useRef(-1);
+  const detBusy = useRef(false);
+  const lastDetAt = useRef(0);
+  const simRef = useRef(false);
+  const heldJumpRef = useRef(false);
+  const relTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const frontRef = useRef(false);
+  const camErrorRef = useRef("");
+  const lastUi = useRef("");
+  const lastPct = useRef(0);
+  const visionOkRef = useRef<boolean | null>(null);
+
+  const [camError, setCamError] = useState("");
+  const [ui, setUi] = useState<MotionUiStatus>("wait");
+  const [calibPct, setCalibPct] = useState(0);
+  const [showHelp, setShowHelp] = useState(true);
+  const [front, setFront] = useState(false);
+
+  // ---- applica il risultato del gestore all'input del motore ----
+  const applyInput = (r: MotionResult) => {
+    if (r.phase === "tracking") input.setTouchMove(r.mx, r.mz, true);
+    else input.setTouchMove(0, 0, false);
+    // salto tenuto: braccia in alto aperte (preme una volta, resta premuto)
+    if (r.holdJump && !heldJumpRef.current) {
+      input.touchPress("jump");
+      heldJumpRef.current = true;
+    } else if (!r.holdJump && heldJumpRef.current) {
+      input.touchRelease("jump");
+      heldJumpRef.current = false;
+    }
+    // gesti a bordo: tap come i pulsanti touch
+    for (const k of r.press) {
+      if (k === "jump") continue; // già gestito dall'hold
+      input.touchPress(k);
+      clearTimeout(relTimers.current[k]);
+      relTimers.current[k] = setTimeout(() => input.touchRelease(k), 110);
+    }
+  };
+
+  const releaseAll = () => {
+    for (const k of ["jump", "bagher", "palleggio", "schiacciata", "scivolata", "serve"] as const) {
+      input.touchRelease(k);
+      clearTimeout(relTimers.current[k]);
+    }
+    heldJumpRef.current = false;
+    input.setTouchMove(0, 0, false);
+  };
+
+  // ---- ciclo: rileva posa → aggiorna gestore → applica input ----
+  const drawSkeleton = (tracking: boolean) => {
+    const cv = skelRef.current;
+    if (!cv) return;
+    const W = (cv.width = cv.clientWidth);
+    const H = (cv.height = cv.clientHeight);
+    const g = cv.getContext("2d");
+    if (!g) return;
+    g.clearRect(0, 0, W, H);
+    const lms = gesturesRef.current.pose();
+    if (!lms) return;
+    const mx = (x: number) => (frontRef.current ? 1 - x : x) * W;
+    g.strokeStyle = tracking ? "rgba(69,217,197,0.95)" : "rgba(255,180,58,0.9)";
+    g.fillStyle = g.strokeStyle;
+    g.lineWidth = 3;
+    for (const [a, b] of BONES) {
+      const pa = lms[a], pb = lms[b];
+      if (!pa || !pb) continue;
+      g.beginPath();
+      g.moveTo(mx(pa.x), pa.y * H);
+      g.lineTo(mx(pb.x), pb.y * H);
+      g.stroke();
+    }
+    for (const i of [0, 11, 13, 15, 12, 14, 16, 23, 25, 27, 24, 26, 28]) {
+      const p = lms[i];
+      if (!p) continue;
+      g.beginPath();
+      g.arc(mx(p.x), p.y * H, 4, 0, Math.PI * 2);
+      g.fill();
+    }
+  };
+
+  // ---- fotocamera (posteriore, con fallback frontale) + modello + loop ----
+  const startCam = useCallback(async () => {
+    deadRef.current = false;
+    setCamError("");
+    if (!cameraSupported()) {
+      setCamError("Questo browser non espone la fotocamera: serve una pagina HTTPS.");
+      return;
+    }
+    let stream: MediaStream | null = null;
+    try {
+      stream = await openCamera("environment");
+      frontRef.current = false;
+      setFront(false);
+    } catch {
+      try {
+        stream = await openCamera("user");
+        frontRef.current = true;
+        setFront(true);
+      } catch (e) {
+        const name = (e as DOMException)?.name ?? "";
+        setCamError(
+          name === "NotAllowedError"
+            ? "Permesso negato: consenti la fotocamera dall'icona a lucchetto del sito."
+            : name === "NotFoundError" || name === "OverconstrainedError"
+              ? "Nessuna fotocamera trovata su questo dispositivo."
+              : "Fotocamera non disponibile al momento.",
+        );
+        return;
+      }
+    }
+    if (deadRef.current) {
+      stopCamera(stream);
+      return;
+    }
+    streamRef.current = stream;
+    const v = videoRef.current;
+    if (!v) return;
+    v.srcObject = stream;
+    await v.play().catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    startCam();
+    getPoseLandmarker()
+      .then(() => {
+        if (!deadRef.current) visionOkRef.current = true;
+      })
+      .catch(() => {
+        if (!deadRef.current) visionOkRef.current = false;
+      });
+
+    const loop = () => {
+      const now = performance.now();
+      const v = videoRef.current;
+      // inferenza: ~20 fps, solo su frame nuovi (salta in modalità simulazione)
+      if (
+        !simRef.current && visionOkRef.current !== false && !detBusy.current &&
+        v && v.readyState >= 2 && v.currentTime !== lastVideoT.current &&
+        now - lastDetAt.current > 50
+      ) {
+        detBusy.current = true;
+        lastVideoT.current = v.currentTime;
+        lastDetAt.current = now;
+        detectPose(v)
+          .then((lms) => {
+            if (lms) gesturesRef.current.feed(lms, performance.now());
+          })
+          .finally(() => {
+            detBusy.current = false;
+          });
+      }
+      const r = gesturesRef.current.update(now);
+      applyInput(r);
+
+      // stato per la UI (solo se cambia)
+      const st: MotionUiStatus =
+        camErrorRef.current
+          ? "no-cam"
+          : visionOkRef.current === false
+            ? "no-vision"
+            : r.phase === "wait"
+              ? "wait"
+              : r.phase === "calibrating"
+                ? "calibrating"
+                : r.phase === "tracking"
+                  ? "tracking"
+                  : "lost";
+      if (st !== lastUi.current) {
+        lastUi.current = st;
+        setUi(st);
+      }
+      if (Math.abs(r.calibPct - lastPct.current) > 0.04 || r.calibPct === 1) {
+        lastPct.current = r.calibPct;
+        setCalibPct(r.calibPct);
+      }
+      drawSkeleton(r.phase === "tracking");
+      rafRef.current = requestAnimationFrame(loop);
+    };
+    rafRef.current = requestAnimationFrame(loop);
+
+    return () => {
+      deadRef.current = true;
+      cancelAnimationFrame(rafRef.current);
+      stopCamera(streamRef.current);
+      streamRef.current = null;
+      releaseAll();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // l'errore fotocamera serve anche dentro il loop: copia in ref
+  useEffect(() => {
+    camErrorRef.current = camError;
+    if (camError) {
+      lastUi.current = "no-cam";
+      setUi("no-cam");
+    }
+  }, [camError]);
+
+  // dopo 12s di tracking la legenda si richiude da sola (il ? la riapre);
+  // se ti perdo di vista si richiude ancora prima (4s)
+  useEffect(() => {
+    if (ui === "tracking") {
+      const t = setTimeout(() => setShowHelp(false), 12000);
+      return () => clearTimeout(t);
+    }
+    if (ui === "lost") {
+      const t = setTimeout(() => setShowHelp(false), 4000);
+      return () => clearTimeout(t);
+    }
+  }, [ui]);
+
+  // ---- hook di debug/test (come __vdMirror) ----
+  useEffect(() => {
+    const w = window as unknown as Record<string, unknown>;
+    w.__vdMotion = {
+      feed(lms: Lm[], at?: number) {
+        gesturesRef.current.feed(lms, at ?? performance.now());
+      },
+      clear() {
+        gesturesRef.current.clearPose();
+      },
+      sim(on: boolean) {
+        simRef.current = on;
+      },
+      recalibrate() {
+        gesturesRef.current.recalibrate();
+      },
+      state: () => ({
+        ...gesturesRef.current.snapshot(),
+        camW: videoRef.current?.videoWidth ?? 0,
+        front: frontRef.current,
+        sim: simRef.current,
+      }),
+      input: () => ({
+        move: input.getMove(),
+        jumpHeld: input.isHeld("jump"),
+      }),
+    };
+    return () => {
+      delete w.__vdMotion;
+    };
+  }, [input]);
+
+  const statusText =
+    ui === "no-cam" ? "Fotocamera non disponibile"
+    : ui === "no-vision" ? "Modello posa non scaricabile (riprova più tardi)"
+    : ui === "wait" ? "Cerco una persona…"
+    : ui === "calibrating" ? "Calibro: stai fermo, fronte alla telecamera"
+    : ui === "tracking" ? "Sei tu il controller! Muoviti"
+    : "Non ti vedo: rientra nell'inquadratura";
+
+  return (
+    <div className="motion-ui">
+      <div className={`motion-pip ${ui}`}>
+        <video ref={videoRef} playsInline muted autoPlay className={front ? "mir" : ""} />
+        <canvas ref={skelRef} />
+        {camError && (
+          <div className="motion-off">
+            <p>{camError}</p>
+            <button className="btn" onClick={startCam}>Riprova</button>
+          </div>
+        )}
+      </div>
+      <div className="motion-chip">
+        <span className={`dot ${ui}`} />
+        <span className="txt">{statusText}</span>
+        <button className="mbtn" onClick={() => gesturesRef.current.recalibrate()} title="Ricalibra la posizione di riposo">↺</button>
+        <button className="mbtn" onClick={() => setShowHelp((v) => !v)} title="Legenda dei gesti">?</button>
+        <button className="mbtn close" onClick={onClose} title="Spegni la modalità telecamera">×</button>
+      </div>
+      {ui === "calibrating" && (
+        <div className="motion-calib">
+          <div style={{ width: `${Math.round(calibPct * 100)}%` }} />
+        </div>
+      )}
+      {showHelp && (
+        <div className="motion-legend">
+          <b>Fai un passo</b> a fianco per spostarti · <b>avvicinati</b> alla telecamera per avanzare, allontanati per arretrare
+          <br />
+          <b>Braccia in alto aperte</b>: salto e carica della battuta · <b>mani alte unite</b>: palleggio · <b>braccia basse unite</b>: bagher · <b>braccio che scende</b>: schiacciata · <b>scatto laterale basso</b>: tuffo
+        </div>
+      )}
+    </div>
+  );
+}
