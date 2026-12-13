@@ -688,45 +688,60 @@ for i, side in enumerate((-1, 0, 1)):
          (x*0.55, head_center.y-head_radius*0.98, head_center.z+head_height*0.03)],
         [head_radius*0.19, head_radius*0.14, head_radius*0.025], hair_mat))
 
-# Maglia: guscio a sezioni che segue torace e vita, con apertura collo e giromanica.
-spine = "spine_02" if "spine_02" in rig.data.bones else "spine_01"
+# Capi aderenti ricavati dalla superficie anatomica MPFB2.
+# Questo evita i gusci ellittici rigidi che non seguono il busto e i fianchi.
+def body_surface_garment(name, face_filter, garment_material, offset=0.006):
+    src = human.data
+    selected = [poly for poly in src.polygons if face_filter(poly)]
+    used = sorted({idx for poly in selected for idx in poly.vertices})
+    remap = {old: new for new, old in enumerate(used)}
+    verts = []
+    for idx in used:
+        v = src.vertices[idx]
+        verts.append(tuple(v.co + v.normal * offset))
+    faces = [tuple(remap[idx] for idx in poly.vertices) for poly in selected]
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.materials.append(garment_material)
+    for poly in me.polygons:
+        poly.use_smooth = True
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    ob.parent = rig
+    # Copia i pesi anatomici originali per seguire correttamente il rig.
+    group_map = {g.index: ob.vertex_groups.new(name=g.name) for g in human.vertex_groups}
+    for new_idx, old_idx in enumerate(used):
+        for weight in src.vertices[old_idx].groups:
+            if weight.group in group_map and weight.weight > 0.0001:
+                group_map[weight.group].add([new_idx], weight.weight, "REPLACE")
+    arm = ob.modifiers.new("VD_Armature", "ARMATURE")
+    arm.object = rig
+    solid = ob.modifiers.new("VD_Garment_Thickness", "SOLIDIFY")
+    solid.thickness = 0.004
+    solid.offset = -0.15
+    solid.use_rim = True
+    return ob
+
+def body_is_torso(poly):
+    center = poly.center
+    if not (jersey_bottom <= center.z <= jersey_top and abs(center.x) < 0.25):
+        return False
+    return not any(dom[idx].startswith(ARM) for idx in poly.vertices)
+
 neck_z = rig.data.bones["neck_01"].head_local.z
-shoulder_z = rig.data.bones["spine_02"].tail_local.z if "spine_02" in rig.data.bones else neck_z - 0.02
 jersey_bottom = neck_z - 0.34
 jersey_top = neck_z - 0.035
-ring_shell("VD_Jersey_3D", [
-    (jersey_bottom, 0.145, 0.145, -0.105),
-    (jersey_bottom+0.035, 0.151, 0.150, -0.105),
-    (jersey_bottom+0.12, 0.137, 0.145, -0.105),
-    (jersey_bottom+0.22, 0.160, 0.165, -0.105),
-    (jersey_top-0.025, 0.178, 0.160, -0.105),
-    (jersey_top, 0.125, 0.130, -0.105),
-], human.data.materials[1], spine)
+jersey = body_surface_garment("VD_Jersey_Fitted", body_is_torso, human.data.materials[1])
+jersey_objects = [jersey]
 
-# Bordino oro sul fondo della maglia: una fascia sottile, non una texture piatta.
-ring_shell("VD_Jersey_Hem", [
-    (jersey_bottom-0.004, 0.152, 0.148, -0.105),
-    (jersey_bottom+0.009, 0.153, 0.149, -0.105),
-], trim_mat, spine)
-
-# Pantaloncini aderenti con due aperture gamba e cintura; i due pannelli
-# sono sagomati separatamente per evitare l'effetto gonna/cilindro.
+# Shorts: una superficie continua sagomata su bacino e parte alta delle cosce.
 pelvis = "pelvis" if "pelvis" in rig.data.bones else "spine_01"
 hip_z = rig.data.bones[pelvis].head_local.z
-short_objects = []
-for side in (-1, 1):
-    thigh_bone = "thigh_l" if side < 0 else "thigh_r"
-    cx = side * 0.075
-    # Due gusci completi, uno per coscia: davanti e dietro restano coperti.
-    short_objects.append(ring_shell(f"VD_Shorts_{side}", [
-        (hip_z+0.025, 0.083, 0.145, -0.105),
-        (hip_z-0.035, 0.088, 0.148, -0.105),
-        (hip_z-0.115, 0.082, 0.140, -0.105),
-    ], short_mat, pelvis))
-ring_shell("VD_Shorts_Waistband", [
-    (hip_z+0.005, 0.153, 0.150, -0.105),
-    (hip_z+0.025, 0.154, 0.151, -0.105),
-], trim_mat, pelvis)
+def body_is_shorts(poly):
+    center = poly.center
+    return hip_z - 0.145 <= center.z <= hip_z + 0.035 and abs(center.x) < 0.235
+shorts = body_surface_garment("VD_Shorts_Fitted", body_is_shorts, short_mat, offset=0.007)
+short_objects = [shorts]
 
 # Scarpe da pallavolo: tomaia più compatta, suola distinta e lacci visibili.
 shoe_objects = []
@@ -770,10 +785,7 @@ for side in (-1, 1):
 # Mantieni gli accessori come mesh indipendenti e skinnate.
 # Il join precedente eliminava alcuni slot materiale nel GLB esportato:
 # l'export separato conserva capelli, kit e scarpe e rende verificabili i pesi.
-accessory_objects = hair_objects + short_objects + shoe_objects + [
-    o for o in bpy.context.scene.objects
-    if o.name in {"VD_Jersey_3D", "VD_Jersey_Hem", "VD_Shorts_Waistband"}
-]
+accessory_objects = hair_objects + jersey_objects + short_objects + shoe_objects
 bone_names = {b.name for b in rig.data.bones}
 for ob in accessory_objects:
     groups = {g.name for g in ob.vertex_groups}
