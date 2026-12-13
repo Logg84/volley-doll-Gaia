@@ -135,3 +135,9 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - Lo script Playwright acquisisce il personaggio dal Camerino in tre angolazioni (frontale, tre-quarti, retro) e poi verifica la partita 2v2 e viewport mobile emulato.
 - La CI deve essere valutata sul commit HEAD più recente della PR #8, dopo la modifica dello script E2E e la documentazione.
 - Non è ancora disponibile una validazione visiva umana conclusiva degli screenshot e non è stata fatta prova su smartphone fisico. Il personaggio campione resta in lavorazione fino al confronto con la reference approvata.
+
+
+### Camerino: isolamento della preview 3D
+- La vetrina 3D del menu viene ora nascosta mentre si personalizza il personaggio: prima interferiva visivamente con il modello campione e rendeva gli screenshot del camerino poco leggibili.
+- Il componente `MenuBackground` smonta il proprio rig con `disposeDoll` e libera separatamente le risorse locali del palco; anche la ricostruzione della bambola in seguito a modifiche configurazione usa il cleanup centralizzato.
+- Lo screenshot E2E del Camerino ora mostra solo il personaggio che si sta valutando.
