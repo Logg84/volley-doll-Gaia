@@ -134,28 +134,53 @@ floor, crown = BASE[BODY, 2].min(), BASE[BODY, 2].max()
 H0 = crown - floor
 eye_l = BASE[EYE["l"]].mean(0)
 
-# punti di riferimento, ricavati dai vertici mossi dai target stessi
+# punti di riferimento: angoli dai target specifici, il resto da sezioni geometriche
+def side_peak(name):
+    """Per lato: il vertice del corpo mosso di piu dal target."""
+    n = np.linalg.norm(delta(name), axis=1) * in_body
+    return tuple(np.where(BASE[:, 0] * s > 0.001, n, 0).argmax() for s in (1, -1))
+
+
 d_c1, d_c2 = delta("l-eye-corner1-up"), delta("l-eye-corner2-up")
-corner_a, corner_b = top(body_moved(d_c1), d_c1, 2), top(body_moved(d_c2), d_c2, 2)
-d_eh = delta("l-eye-height2-incr")
-lid_up, lid_dn = top(body_moved(d_eh, 0.1), d_eh, 2), top(body_moved(d_eh, 0.1), d_eh, 2, -1)
-mouth_r = extremes(body_moved(delta("mouth-scale-horiz-incr"), 0.3))
-nose_r = extremes(body_moved(delta("nose-scale-horiz-incr"), 0.5))
+corner_a = int((np.linalg.norm(d_c1, axis=1) * in_body).argmax())
+corner_b = int((np.linalg.norm(d_c2, axis=1) * in_body).argmax())
+mouth_r = side_peak("mouth-angles-up")
+nose_r = side_peak("nose-nostrils-width-incr")
 d_mt = np.linalg.norm(delta("mouth-trans-up"), axis=1) * in_body
 d_nb = np.linalg.norm(delta("nose-base-up"), axis=1) * in_body
-chin_ids = body_moved(delta("chin-height-incr"), 0.3)
-chin_ids = chin_ids[np.abs(BASE[chin_ids, 0]) < 0.006]
-chin = chin_ids[np.argmin(BASE[chin_ids, 2])]
 mouth_z0 = (d_mt ** 4 @ BASE[:, 2]) / (d_mt ** 4).sum()
-chin_z0 = BASE[chin, 2]
-head_band = BODY[(np.abs(BASE[BODY, 2] - mouth_z0) < 0.006) & (np.abs(BASE[BODY, 0]) < 0.09)]
-jaw = extremes(head_band)
-waist = extremes(body_moved(delta("measure-waist-circ-incr"), 0.3))
-hips = extremes(body_moved(delta("measure-hips-circ-incr"), 0.3))
-sh_ids = body_moved(delta("measure-shoulder-dist-incr"), 0.3)
-shoulders = extremes(sh_ids[BASE[sh_ids, 2] > floor + 0.74 * H0])
+mouth_y0 = (d_mt ** 4 @ BASE[:, 1]) / (d_mt ** 4).sum()
+
+# palpebre: margini piu vicini al centro dell'occhio, davanti al bulbo
+radius = np.ptp(BASE[EYE["l"], 0]) / 2
+near = BODY[(np.abs(BASE[BODY, 0] - eye_l[0]) < 0.004) & (BASE[BODY, 1] < eye_l[1] - 0.6 * radius)
+            & (np.abs(BASE[BODY, 2] - eye_l[2]) < 1.4 * radius)]
+above, below = near[BASE[near, 2] > eye_l[2]], near[BASE[near, 2] < eye_l[2]]
+lid_up, lid_dn = above[BASE[above, 2].argmin()], below[BASE[below, 2].argmax()]
+
+# mento: punto mediano piu basso ancora sul davanti (esclude la gola)
+mid_face = BODY[(np.abs(BASE[BODY, 0]) < 0.003) & (BASE[BODY, 2] < mouth_z0) & (BASE[BODY, 2] > mouth_z0 - 0.07)
+                & (BASE[BODY, 1] < mouth_y0 + 0.022)]
+chin = mid_face[BASE[mid_face, 2].argmin()]
+
+
+def section(rel_height, max_x, half=0.008):
+    """Estremi sinistro/destro di una sezione orizzontale del corpo."""
+    z = floor + rel_height * H0
+    ids = BODY[(np.abs(BASE[BODY, 2] - z) < half) & (np.abs(BASE[BODY, 0]) < max_x)]
+    return extremes(ids)
+
+
+jaw = extremes(BODY[(np.abs(BASE[BODY, 2] - mouth_z0) < 0.006) & (np.abs(BASE[BODY, 0]) < 0.09)])
+shoulders = section(0.795, 0.40)
+waist = section(0.655, 0.22)
+hips = section(0.535, 0.27)
 mid = BODY[(np.abs(BASE[BODY, 0]) < 0.004) & (BASE[BODY, 2] > floor + 0.38 * H0) & (BASE[BODY, 2] < floor + 0.62 * H0)]
 crotch = mid[np.argmin(BASE[mid, 2])]
+for label, ids in (("angoli_occhio", (corner_a, corner_b)), ("palpebre", (lid_up, lid_dn)), ("bocca", mouth_r),
+                   ("naso", nose_r), ("mento", (chin,)), ("mandibola", jaw), ("spalle", shoulders),
+                   ("vita", waist), ("fianchi", hips)):
+    print("PUNTO", label, [fmt(BASE[i]) for i in ids])
 
 
 def ratios(c):
@@ -225,9 +250,22 @@ def shaped(w):
     return c
 
 
+# intervalli anatomici adulti: fuori da qui il punto di riferimento e sbagliato
+PLAUSIBLE = {
+    "occhio_larghezza/D": (0.36, 0.60), "occhio_apertura/D": (0.10, 0.26), "naso_larghezza/D": (0.42, 0.75),
+    "bocca_larghezza/D": (0.65, 1.05), "occhi_naso/D": (0.55, 0.90), "occhi_bocca/D": (0.90, 1.35),
+    "occhi_mento/D": (1.50, 2.20), "mandibola/D": (1.45, 2.20), "testa/H": (0.11, 0.155),
+    "spalle/H": (0.20, 0.29), "vita/H": (0.12, 0.18), "fianchi/H": (0.16, 0.23), "cavallo/H": (0.44, 0.53),
+}
+base_ratios = ratios(BASE)
+bad = {k: round(float(base_ratios[k]), 3) for k, (lo_, hi_) in PLAUSIBLE.items() if not lo_ <= base_ratios[k] <= hi_}
+print("PLAUSIBILITA fuori intervallo:", bad or "nessuno")
+assert len(bad) == 0, "punti di riferimento non affidabili"
+
+
 def residual(w):
     r = ratios(shaped(w))
-    return np.concatenate([[(r[k] - CONCEPT[k]) / CONCEPT[k] for k in CONCEPT], 0.06 * w])
+    return np.concatenate([[(r[k] - CONCEPT[k]) / CONCEPT[k] for k in CONCEPT], 0.08 * w])
 
 
 w = np.zeros(len(PARAMS))
@@ -236,7 +274,7 @@ for _ in range(60):
     r0 = residual(w)
     J = np.array([(residual(w + 1e-3 * e) - r0) / 1e-3 for e in np.eye(len(w))]).T
     step = np.linalg.solve(J.T @ J + damping * np.eye(len(w)), -J.T @ r0)
-    cand = np.clip(w + step, -0.8, 0.8)
+    cand = np.clip(w + step, -0.6, 0.6)
     if (residual(cand) ** 2).sum() < (r0 ** 2).sum():
         w, damping = cand, damping / 2
     else:
