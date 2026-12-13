@@ -13,6 +13,11 @@ on:
       - "character-studio/blender/build_mpfb_candidate.py"
       - ".github/workflows/hero-organic-v1.yml"
   workflow_dispatch:
+    inputs:
+      target_branch:
+        description: "Branch da generare"
+        required: true
+        default: "feat/hero-character-organic-v1"
 
 permissions:
   contents: read
@@ -23,6 +28,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || inputs.target_branch || github.ref }}
       - name: Install Blender 4.2.0
         run: |
           sudo apt-get update
