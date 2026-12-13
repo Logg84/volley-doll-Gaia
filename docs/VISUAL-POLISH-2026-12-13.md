@@ -61,3 +61,15 @@ L'obiettivo di questa iterazione è intervenire sulla silhouette completa, non s
 - Le risorse locali del pavimento (geometria e materiale) vengono liberate esplicitamente; evitata la seconda dispose generica di tutte le geometrie della scena.
 - Svuotate le render list del renderer prima del dispose.
 - Verifica automatica richiesta: typecheck, test, build e smoke browser. Non equivale a prova su smartphone fisico.
+
+
+## Personaggio B+C — iterazione successiva
+
+Branch `feat/character-bc-reference` (da main dopo l'integrazione delle PR #1–#7):
+- volto: ponte nasale, punta, guance, dettagli orecchie, palpebre e sopracciglia curve;
+- labbro inferiore e miglior raccordo delle espressioni;
+- cuciture/piping della divisa;
+- highlight continuo sulle code animate;
+- mantenute geometrie procedurali e materiali condivisi per budget mobile.
+
+Verifiche da attendere: typecheck, unit/motion tests, build produzione, browser smoke 2v2 e screenshot. Il test su viewport mobile emulato non sostituisce la prova su telefono fisico.
