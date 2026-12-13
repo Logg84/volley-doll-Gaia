@@ -40,7 +40,10 @@ jobs:
           /opt/blender-4.2.0-linux-x64/blender --version
       - name: Fetch MPFB2 source
         run: |
-          git clone --depth 1 https://github.com/makehumancommunity/mpfb2.git /tmp/mpfb2
+          # versione fissata: build riproducibile
+          git init -q /tmp/mpfb2
+          git -C /tmp/mpfb2 fetch -q --depth 1 https://github.com/makehumancommunity/mpfb2.git 0bf1118c5918b60c6f86c7ad7f05fa3cf1012613
+          git -C /tmp/mpfb2 checkout -q FETCH_HEAD
           test -f /tmp/mpfb2/src/mpfb/__init__.py
           test -f /tmp/mpfb2/src/mpfb/blender_manifest.toml
       - name: Package and install MPFB2 as a Blender extension
@@ -56,11 +59,13 @@ jobs:
           MPFB_SRC: /tmp/mpfb2/src
         run: |
           mkdir -p character-studio/output_mpfb
-          /opt/blender-4.2.0-linux-x64/blender -b --python character-studio/blender/build_mpfb_candidate.py
+          /opt/blender-4.2.0-linux-x64/blender -b --python-exit-code 1 --python character-studio/blender/build_mpfb_candidate.py
           test -s character-studio/output_mpfb/mpfb_candidate.glb
           test -s character-studio/output_mpfb/mpfb_candidate.blend
           test -s character-studio/output_mpfb/mpfb_candidate_front.png
           test -s character-studio/output_mpfb/mpfb_candidate_threequarter.png
+          test -s character-studio/output_mpfb/mpfb_candidate_side.png
+          test -s character-studio/output_mpfb/mpfb_candidate_face.png
       - uses: actions/upload-artifact@v4
         if: always()
         with:
