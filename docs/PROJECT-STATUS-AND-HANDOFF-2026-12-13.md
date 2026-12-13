@@ -122,3 +122,15 @@ L'utente ha chiarito che il problema visivo non riguarda soltanto il viso: i cor
 7. Solo a completamento delle verifiche browser, passare alle prove concordate sullo smartphone dell'utente.
 
 Non fare merge automatici: le PR restano draft e `main` resta intatta senza consenso esplicito.
+
+
+## Controller/gamepad — prima implementazione (13/12/2026)
+
+Branch dedicato `feat/gamepad-support`:
+- Browser Gamepad API con layout standard: stick sinistro, D-pad, A salto, B bagher, X palleggio, Y schiacciata, LB scivolata, RT battuta.
+- Deadzone analogica, normalizzazione diagonale, rilevamento edge per azioni e supporto trigger analogico per battuta.
+- Priorità ai controlli touch quando il joystick touch è attivo; tastiera continua a funzionare quando il gamepad è centrato/non utilizzato.
+- Stato gamepad e pulsanti azzerato alla disconnessione.
+- Aggiunto `test-input.ts` alla suite standard: analogico, deadzone, D-pad, edge/held, trigger, priorità touch e disconnect.
+
+La mappatura è il profilo standard browser; controller non-standard possono esporre mapping differenti e richiedere un livello di configurazione. Il test automatico non sostituisce la prova con un controller fisico.
