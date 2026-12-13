@@ -63,6 +63,30 @@ try {
   await page.screenshot({ path: `${out}/03-match-2v2.png`, fullPage: true });
   await page.screenshot({ path: `${out}/04-match-2v2-viewport.png` });
 
+  // Smoke test responsive su smartphone: menu, avvio partita e canvas.
+  const mobile = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 1,
+    isMobile: true,
+    hasTouch: true,
+  });
+  mobile.on("pageerror", (error) => errors.push(`mobile: ${error.message}`));
+  mobile.on("console", (message) => {
+    if (message.type() === "error") errors.push(`mobile: ${message.text()}`);
+  });
+  await mobile.goto(baseURL, { waitUntil: "networkidle", timeout: 60_000 });
+  await mobile.screenshot({ path: `${out}/05-mobile-home.png`, fullPage: true });
+  await mobile.getByRole("button", { name: /Partita singola/ }).click();
+  await mobile.getByRole("button", { name: /Inizia la partita/ }).click();
+  const mobileCanvas = mobile.locator("canvas.game-canvas");
+  await mobileCanvas.waitFor({ state: "visible", timeout: 20_000 });
+  const canvasBox = await mobileCanvas.boundingBox();
+  if (!canvasBox || canvasBox.width < 300 || canvasBox.height < 500) {
+    throw new Error(`Canvas mobile non correttamente dimensionato: ${JSON.stringify(canvasBox)}`);
+  }
+  await mobile.screenshot({ path: `${out}/06-mobile-match.png`, fullPage: true });
+  await mobile.close();
+
   if (errors.length) {
     throw new Error(`Errori browser: ${errors.slice(0, 5).join(" | ")}`);
   }
@@ -77,7 +101,7 @@ try {
       user: player.user,
       position: player.pos,
     })),
-    screenshots: [`${out}/01-home.png`, `${out}/02-match-2v2-start.png`, `${out}/03-match-2v2.png`, `${out}/04-match-2v2-viewport.png`],
+    screenshots: [`${out}/01-home.png`, `${out}/02-match-2v2-start.png`, `${out}/03-match-2v2.png`, `${out}/04-match-2v2-viewport.png`, `${out}/05-mobile-home.png`, `${out}/06-mobile-match.png`],
   }, null, 2));
 } catch (error) {
   await page.screenshot({ path: `${out}/99-failure.png`, fullPage: true }).catch(() => {});
