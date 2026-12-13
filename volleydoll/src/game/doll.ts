@@ -630,13 +630,13 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   const eyeX = headR * 0.38;
   // Gli occhi devono emergere dalla superficie del cranio: a 0.88R
   // restavano inglobati nella sfera e risultavano invisibili in preview.
-  const eyeZ = headR * 1.015;
+  const eyeZ = headR * 0.91;
   const eyeScaleY = cfg.face.eyes === "mandorla" ? 0.62 : 1;
-  const eyeR = headR * (cfg.face.eyes === "luminosi" ? 0.23 : 0.2);
+  const eyeR = headR * (cfg.face.eyes === "luminosi" ? 0.21 : 0.18);
   for (const s of [-1, 1]) {
     const eye = new THREE.Group();
     eye.position.set(s * eyeX, eyeY, eyeZ);
-    eye.scale.set(1, eyeScaleY, 0.52);
+    eye.scale.set(1, eyeScaleY, 0.42);
 
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 12, 9), mat("#ffffff"));
     const iris = new THREE.Mesh(
@@ -700,7 +700,7 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
         new THREE.BoxGeometry(eyeR * 1.7, eyeR * 0.16, eyeR * 0.3),
         mat("#2b2118"),
       );
-      lash.position.set(s * eyeX, eyeY + eyeR * eyeScaleY * 0.85, eyeZ * 1.025);
+      lash.position.set(s * eyeX, eyeY + eyeR * eyeScaleY * 0.85, eyeZ + headR * 0.025);
       lash.rotation.z = s * -0.12;
       g.add(lash);
       parts.push(lash);
@@ -718,7 +718,7 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
       new THREE.TubeGeometry(browCurve, 12, browH * (cfg.face.brows === "folte" ? 0.48 : 0.34), 6, false),
       mat("#4a3728", { rough: 0.9 }),
     );
-    brow.position.set(s * eyeX, eyeY + eyeR * 1.48, eyeZ * 1.035);
+    brow.position.set(s * eyeX, eyeY + eyeR * 1.48, eyeZ + headR * 0.035);
     if (s < 0) brow.scale.x = -1;
     g.add(brow);
     parts.push(brow);
