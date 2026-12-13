@@ -7,3 +7,5 @@
 - This is an experimental pass. The generated render must be visually checked before further changes; the model is not approved.
 
 - Second geometry pass: fit jersey and shorts shells to the body's asymmetric local Y depth; use full circumferential leg shells for shorts; enlarge rear hair volume; reduce shoe and sole dimensions.
+
+- Third geometry pass: clothing now duplicates the actual MPFB2 body surface, offsets it slightly, copies the skinning weights and adds a small Solidify thickness. This replaces rigid ellipse shells that failed to conform to the torso and hips.
