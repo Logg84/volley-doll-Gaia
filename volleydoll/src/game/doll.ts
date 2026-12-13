@@ -236,6 +236,16 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
     }
   }
 
+  // Cuciture sottili e pannelli sportivi sulla divisa.
+  for (const side of [-1, 1]) {
+    const seam = new THREE.Mesh(
+      new THREE.CylinderGeometry(chestR * 1.012, waistR * 1.06, L * 0.68, 20, 1, true, side > 0 ? 0.08 : Math.PI + 0.08, 0.16),
+      mat(accent, { rough: 0.78 }),
+    );
+    seam.position.set(0, 0.53 * L, 0);
+    g.add(seam);
+  }
+
   // numero petto + schiena
   const numMat = new THREE.MeshBasicMaterial({
     map: numberTexture(cfg.outfit.number, accent),
@@ -520,21 +530,47 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   g.add(chin);
   parts.push(chin);
 
-  // nasino
-  const nose = new THREE.Mesh(
-    new THREE.SphereGeometry(headR * 0.19, 10, 8),
+  // Ponte nasale e punta: profilo delicato, leggibile anche a distanza.
+  const noseBridge = new THREE.Mesh(
+    new THREE.SphereGeometry(headR * 0.12, 12, 10),
     mat(cfg.skin, { flat: true }),
   );
-  nose.position.set(0, -headR * 0.05, headR * 1.02);
-  g.add(nose);
-  parts.push(nose);
+  noseBridge.scale.set(0.62, 1.5, 0.58);
+  noseBridge.position.set(0, -headR * 0.015, headR * 0.91);
+  const nose = new THREE.Mesh(
+    new THREE.SphereGeometry(headR * 0.16, 12, 10),
+    mat(cfg.skin, { flat: true }),
+  );
+  nose.scale.set(1.05, 0.82, 0.9);
+  nose.position.set(0, -headR * 0.14, headR * 1.02);
+  g.add(noseBridge, nose);
+  parts.push(noseBridge, nose);
 
-  // orecchie
-  for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.18, 10, 8), mat(cfg.skin, { flat: true }));
-    ear.position.set(s * headR * 0.98, 0, 0);
+  // Guance morbide e raccordo mandibola: volumi sottili, non guance sferiche.
+  for (const side of [-1, 1]) {
+    const cheek = new THREE.Mesh(
+      new THREE.SphereGeometry(headR * 0.26, 14, 10),
+      mat(cfg.skin, { flat: true }),
+    );
+    cheek.scale.set(1.12, 0.72, 0.42);
+    cheek.position.set(side * headR * 0.52, -headR * 0.2, headR * 0.78);
+    cheek.castShadow = true;
+    g.add(cheek);
+    parts.push(cheek);
+  }
+
+  // Orecchie con conca interna, sempre visibili anche con foto-volto.
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.18, 12, 10), mat(cfg.skin, { flat: true }));
+    ear.position.set(side * headR * 0.98, 0, 0);
     ear.scale.set(0.5, 1, 0.8);
-    g.add(ear);
+    const innerEar = new THREE.Mesh(
+      new THREE.SphereGeometry(headR * 0.105, 10, 8),
+      mat("#c98782", { rough: 0.92 }),
+    );
+    innerEar.position.set(side * headR * 1.015, -headR * 0.015, headR * 0.025);
+    innerEar.scale.set(0.3, 0.72, 0.5);
+    g.add(ear, innerEar);
   }
 
   // ---- occhi ----
@@ -571,7 +607,19 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
     const hi = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.18, 8, 6), mat("#ffffff"));
     hi.position.set(-eyeR * 0.24, eyeR * 0.26, eyeR * 0.8);
 
-    eye.add(sclera, iris, irisRim, pupil, hi);
+    // Palpebra superiore curva: incornicia l'occhio e lo rende meno "a pallina".
+    const lidCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-eyeR * 0.88, eyeR * 0.05, eyeR * 0.28),
+      new THREE.Vector3(-eyeR * 0.5, eyeR * 0.55, eyeR * 0.3),
+      new THREE.Vector3(0, eyeR * 0.68, eyeR * 0.31),
+      new THREE.Vector3(eyeR * 0.55, eyeR * 0.48, eyeR * 0.3),
+      new THREE.Vector3(eyeR * 0.88, eyeR * 0.04, eyeR * 0.26),
+    ]);
+    const upperLid = new THREE.Mesh(
+      new THREE.TubeGeometry(lidCurve, 14, eyeR * 0.075, 6, false),
+      mat("#5b4035", { rough: 0.82 }),
+    );
+    eye.add(sclera, iris, irisRim, pupil, hi, upperLid);
     if (cfg.face.eyes === "luminosi") {
       const hi2 = hi.clone();
       hi2.position.set(eyeR * 0.3, -eyeR * 0.1, eyeR * 0.82);
@@ -593,16 +641,20 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
       parts.push(lash);
     }
 
-    // sopracciglia
+    // Sopracciglio scolpito con arco naturale, non un rettangolo rigido.
     const browH = cfg.face.brows === "folte" ? headR * 0.075 : headR * 0.045;
+    const browCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-eyeR * 1.08, -browH * 0.12, 0),
+      new THREE.Vector3(-eyeR * 0.55, browH * (cfg.face.brows === "arcuate" ? 0.72 : 0.38), 0),
+      new THREE.Vector3(eyeR * 0.18, browH, 0),
+      new THREE.Vector3(eyeR * 1.08, browH * 0.16, 0),
+    ]);
     const brow = new THREE.Mesh(
-      new THREE.BoxGeometry(eyeR * 2.1, browH, eyeR * 0.22),
-      mat("#4a3728"),
+      new THREE.TubeGeometry(browCurve, 12, browH * (cfg.face.brows === "folte" ? 0.48 : 0.34), 6, false),
+      mat("#4a3728", { rough: 0.9 }),
     );
-    brow.position.set(s * eyeX, eyeY + eyeR * 1.5, eyeZ * 0.96);
-    if (cfg.face.brows === "arcuate") {
-      brow.rotation.z = s * 0.28;
-    }
+    brow.position.set(s * eyeX, eyeY + eyeR * 1.48, eyeZ * 0.96);
+    if (s < 0) brow.scale.x = -1;
     g.add(brow);
     parts.push(brow);
 
@@ -639,6 +691,14 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   // ---- bocca ----
   const mouthY = -headR * 0.42;
   const mouthZ = headR * 0.9;
+  const lowerLip = new THREE.Mesh(
+    new THREE.SphereGeometry(headR * 0.105, 12, 8),
+    mat("#c8797a", { rough: 0.72 }),
+  );
+  lowerLip.scale.set(1.55, 0.34, 0.28);
+  lowerLip.position.set(0, mouthY - headR * 0.055, mouthZ * 0.99);
+  g.add(lowerLip);
+  parts.push(lowerLip);
   if (cfg.face.mouth === "sorriso") {
     const smile = new THREE.Mesh(
       new THREE.TorusGeometry(headR * 0.2, headR * 0.045, 6, 14, Math.PI * 0.85),
