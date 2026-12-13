@@ -1,6 +1,6 @@
 // Test del motore regole FIVB e della fisica della palla
 import { RulesEngine } from "../src/game/rules";
-import { solveArc, predictAtHeight, clearsNet, newBallState, stepBall } from "../src/game/ball";
+import { solveArc, predictAtHeight, clearsNet, newBallState, stepBall, type BallEvent } from "../src/game/ball";
 import * as THREE from "three";
 import { PHYS, COURT } from "../src/game/constants";
 
@@ -115,6 +115,27 @@ const assert = (cond: boolean, msg: string) => {
     const y = pos.y + v.y * p.t - 4.905 * p.t * p.t;
     assert(Math.abs(y - 1.0) < 0.05, "altezza prevista coerente");
   }
+}
+
+// ---- fisica: attraversamento rete e collisione ----
+{
+  const b = newBallState();
+  b.pos.set(0, 3, -0.2);
+  b.vel.set(0, 0, 10);
+  const events: BallEvent[] = [];
+  stepBall(b, 0.05, (e) => events.push(e));
+  const crossed = events.find((e) => e.type === "crossed");
+  assert(!!crossed && crossed.aboveNet && !crossed.outsideAntenna, "attraversamento sopra la rete e dentro le antenne");
+  assert(b.served, "la palla segna il superamento della rete");
+}
+{
+  const b = newBallState();
+  b.pos.set(0, 1.5, -0.2);
+  b.vel.set(0, 0, 10);
+  const events: BallEvent[] = [];
+  stepBall(b, 0.05, (e) => events.push(e));
+  assert(events.some((e) => e.type === "net"), "collisione con la rete rilevata");
+  assert(!b.dead, "il contatto con la rete non chiude da solo il rally");
 }
 
 // ---- fisica: il punto di caduta usa l'impatto, non la fine del frame ----
