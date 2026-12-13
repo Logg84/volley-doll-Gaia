@@ -79,3 +79,15 @@ Le PR sono draft e non sono state unite a `main`. Alcune sono in sequenza: verif
 - TypeScript, test automatici e build produzione superati sul commit; smoke browser desktop/mobile ancora in corso al momento dell'aggiornamento.
 - Dettagli tecnici registrati in `docs/VISUAL-POLISH-2026-12-13.md`.
 - Non è stata eseguita una verifica su dispositivo fisico; nessun merge su `main`.
+
+## Aggiornamento — focus anatomia completa dei personaggi
+
+L'utente ha chiarito che il problema visivo non riguarda soltanto il viso: i corpi devono apparire più umani e credibili. La priorità grafica è quindi la silhouette completa.
+
+- PR #4 aggiornata: profilo del busto più liscio e dettagli del petto meno sferici, braccia/gambe con profili rastremati e dita separate nelle mani.
+- Commit codice anatomia: `73802374992b5006dbcaecb9e4a72c5e4a85822d`.
+- Commit codice mani: `51ea5d7512e84caaede7de1a12ac690b6ccd086b`.
+- Dettagli tecnici: `docs/VISUAL-POLISH-2026-12-13.md` sul branch grafico.
+- CI avviata per entrambi i commit; verificare la run più recente prima di considerare completato il passaggio.
+- Prossimo lavoro grafico: raccordi anatomici (spalle/collo, gomiti, ginocchia), proporzioni testa-corpo e abbigliamento aderente al rig; poi animazioni. Evitare di fermarsi al solo volto.
+- Richiesta esplicita: proseguire senza chiedere micro-approvazioni e registrare direttamente nel repository.
