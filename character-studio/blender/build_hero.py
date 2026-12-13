@@ -174,8 +174,50 @@ for name,headp,tailp,parent in bones:
     b=arm_data.edit_bones.new(name); b.head=headp; b.tail=tailp
     if parent: b.parent=arm_data.edit_bones.get(parent)
 bpy.ops.object.mode_set(mode="OBJECT")
-# Preserve a useful editable first pass: armature is delivered alongside meshes.
-# Weight painting/automatic bind is intentionally a required artist validation step.
+# Bind every character mesh to the nearest two anatomical bone segments.
+# This deterministic proximity weighting is a usable starting point, not a substitute
+# for corrective weight painting and deformation review.
+def point_segment_distance(point, start, end):
+    axis = end - start
+    denom = axis.length_squared
+    if denom < 1e-10:
+        return (point - start).length
+    t = max(0.0, min(1.0, (point - start).dot(axis) / denom))
+    return (point - (start + t * axis)).length
+
+bone_segments = []
+for eb in arm.data.bones:
+    bone_segments.append((eb.name, arm.matrix_world @ eb.head_local, arm.matrix_world @ eb.tail_local))
+
+# Convert the jersey number curve so that it can be weighted/exported as a mesh.
+for obj in list(scene.objects) if 'scene' in globals() else list(bpy.context.scene.objects):
+    if obj.type == "FONT" and obj.name == "Jersey number 7":
+        bpy.context.view_layer.objects.active = obj
+        obj.select_set(True)
+        bpy.ops.object.convert(target="MESH")
+        obj.select_set(False)
+
+for obj in list(bpy.context.scene.objects):
+    if obj.type != "MESH" or obj.name == "Studio floor":
+        continue
+    groups = {name: obj.vertex_groups.new(name=name) for name, _, _ in bone_segments}
+    for vertex in obj.data.vertices:
+        world_point = obj.matrix_world @ vertex.co
+        distances = sorted(
+            ((point_segment_distance(world_point, start, end), name)
+             for name, start, end in bone_segments),
+            key=lambda item: item[0]
+        )[:2]
+        # Smooth inverse-distance blend between the two closest bones.
+        raw = [1.0 / max(distance, 0.025) ** 3 for distance, _ in distances]
+        total = sum(raw)
+        for (_, bone_name), weight in zip(distances, raw):
+            groups[bone_name].add([vertex.index], weight / total, "REPLACE")
+    modifier = obj.modifiers.new("HeroRig | skin", "ARMATURE")
+    modifier.object = arm
+    obj.parent = arm
+    obj.matrix_parent_inverse = arm.matrix_world.inverted()
+
 
 # Presentation camera, ground and soft studio lights
 groundmat=material("Studio floor",(0.035,.045,.07),.88)
@@ -207,7 +249,7 @@ for o in export_objects: o.select_set(True)
 bpy.context.view_layer.objects.active=arm
 bpy.ops.export_scene.gltf(filepath=os.path.join(ROOT,"hero_character.glb"),
                           export_format="GLB",use_selection=True,
-                          export_apply=True,export_animations=True)
+                          export_apply=False,export_animations=True,export_skins=True)
 # Save editable source scene
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(ROOT,"hero_character.blend"))
 print("Hero starter generated:", ROOT)
