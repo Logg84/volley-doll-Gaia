@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { DollAction } from "./doll";
 import { buildDoll, DollAnimator, applyPhotoFace, disposeDoll } from "./doll";
+import { attachHeroModel, syncHeroModel } from "./heroModel";
 import type { DollConfig, HudState, MatchConfig, MatchPhase } from "./types";
 import { buildArena, buildLandingMarker, buildPlayerRing, buildLights, type ArenaWithBall, type LandingMarker, type PlayerRing } from "./arena";
 import { COURT, PHYS, RULES } from "./constants";
@@ -60,6 +61,7 @@ export class PlayerEntity implements AIHandle {
     public ctrl: Controller,
   ) {
     this.rig = buildDoll(cfg);
+    void attachHeroModel(this.rig);
     this.name = cfg.name;
   }
 
@@ -1230,6 +1232,7 @@ export class GameEngine {
       lookYaw,
       lookPitch: pitch,
     });
+    syncHeroModel(p.rig);
   }
 
   // ---------------- marcatore di atterraggio ----------------
