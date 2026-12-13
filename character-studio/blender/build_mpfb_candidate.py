@@ -668,6 +668,25 @@ def tube_mesh(name, points, radii, material, bone_name="head", sides=8):
               tuple((len(pts)-1)*sides+j for j in range(sides))]
     return add_weighted_mesh(name, verts, faces, material, bone_name)
 
+# Coda alta morbida e due ciocche laterali più lunghe che incorniciano il volto.
+ponytail = tube_mesh("VD_Hair_Ponytail",
+    [(0, head_center.y + head_radius*0.78, head_center.z - head_height*0.05),
+     (0, head_center.y + head_radius*1.10, head_center.z - head_height*0.34),
+     (0, head_center.y + head_radius*1.32, head_center.z - head_height*0.68),
+     (0, head_center.y + head_radius*1.22, head_center.z - head_height*0.98)],
+    [head_radius*0.42, head_radius*0.40, head_radius*0.28, head_radius*0.08],
+    hair_mat, sides=16)
+hair_objects.append(ponytail)
+for side in (-1, 1):
+    lock = tube_mesh(f"VD_Hair_FaceFrame_{side}",
+        [(side*head_radius*0.82, head_center.y-head_radius*0.74, head_center.z+head_height*0.22),
+         (side*head_radius*1.00, head_center.y-head_radius*0.58, head_center.z-head_height*0.05),
+         (side*head_radius*1.18, head_center.y-head_radius*0.20, head_center.z-head_height*0.42),
+         (side*head_radius*1.10, head_center.y-head_radius*0.02, head_center.z-head_height*0.66)],
+        [head_radius*0.20, head_radius*0.18, head_radius*0.13, head_radius*0.035],
+        hair_mat, sides=12)
+    hair_objects.append(lock)
+
 for side in (-1, 1):
     for strand in range(3):
         x = side * head_radius * (0.48 + 0.16 * strand)
@@ -716,6 +735,9 @@ def body_surface_garment(name, face_filter, garment_material, offset=0.006):
                 group_map[weight.group].add([new_idx], weight.weight, "REPLACE")
     arm = ob.modifiers.new("VD_Armature", "ARMATURE")
     arm.object = rig
+    smooth = ob.modifiers.new("VD_Garment_Smooth", "SUBSURF")
+    smooth.levels = 1
+    smooth.render_levels = 1
     solid = ob.modifiers.new("VD_Garment_Thickness", "SOLIDIFY")
     solid.thickness = 0.004
     solid.offset = -0.15
@@ -773,10 +795,10 @@ for side in (-1, 1):
     # Tre lacci trasversali, aderenti alla tomaia e pesati sul piede.
     for lace_i in range(3):
         bpy.ops.mesh.primitive_cube_add(size=1, location=(
-            shoe_center.x, shoe_center.y - 0.028 + lace_i * 0.018, shoe_center.z + 0.022))
+            shoe_center.x, shoe_center.y - 0.026 + lace_i * 0.017, shoe_center.z + 0.030))
         lace = bpy.context.object
         lace.name = f"VD_Volley_Shoe_Lace_{side}_{lace_i}"
-        lace.scale = (0.022, 0.003, 0.002)
+        lace.scale = (0.026, 0.005, 0.0035)
         bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
         lace.data.materials.append(lace_mat)
         lace.vertex_groups.new(name=foot.name).add(list(range(len(lace.data.vertices))), 1.0, "REPLACE")
