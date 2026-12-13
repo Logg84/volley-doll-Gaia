@@ -22,3 +22,20 @@
 - Commit: `2b637d915199e68662e69365967408c37453ca56`.
 - CI avviata sul commit; esito da registrare dopo il completamento.
 - Screenshot automatici da controllare; nessuna verifica su dispositivo fisico ancora eseguita.
+
+## Terzo passaggio — anatomia del corpo (13/12/2026)
+
+L'obiettivo di questa iterazione è intervenire sulla silhouette completa, non soltanto sul volto.
+
+- Aumentata la risoluzione radiale del busto per una superficie più continua.
+- Resa più discreta e integrata la modellazione del petto sotto la maglia, evitando due volumi sferici troppo evidenti.
+- Sostituiti i segmenti cilindrici/capsulari principali di braccia e gambe con profili rastremati: maggiore volume presso spalle, cosce e polpacci e riduzione graduale verso gomiti, ginocchia e polsi.
+- Aggiunte quattro dita separate per mano, mantenute nello stesso gruppo di animazione per non aumentare la complessità del rig.
+- Nessuna nuova dipendenza o texture; geometrie procedurali a basso costo.
+
+### Verifiche
+- Commit anatomia: `73802374992b5006dbcaecb9e4a72c5e4a85822d`.
+- Commit mani: `51ea5d7512e84caaede7de1a12ac690b6ccd086b`.
+- CI avviata su entrambi i commit; registrare come riferimento l'esito del commit più recente.
+- Necessaria revisione visiva degli screenshot desktop/mobile per controllare raccordi a spalle, gomiti, ginocchia, mani e scarpe.
+- Nessun test su telefono fisico ancora eseguito.
