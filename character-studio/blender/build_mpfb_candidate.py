@@ -7,8 +7,10 @@ OUT = os.path.join(ROOT, "output_mpfb")
 os.makedirs(OUT, exist_ok=True)
 if not MPFB_SRC or not os.path.isdir(os.path.join(MPFB_SRC, "mpfb")):
     raise RuntimeError("MPFB_SRC must point to the MPFB2 src directory")
-sys.path.insert(0, MPFB_SRC)
-import mpfb
+# MPFB2 is a Blender extension, not a legacy top-level addon.
+# Install it into Blender's user_default repository in the workflow, then
+# import it through Blender's extension namespace so package metadata works.
+mpfb = importlib.import_module("bl_ext.user_default.mpfb")
 mpfb.register()
 
 def dynamic_import(package, key):
