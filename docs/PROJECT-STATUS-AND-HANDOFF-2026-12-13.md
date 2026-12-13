@@ -91,3 +91,34 @@ L'utente ha chiarito che il problema visivo non riguarda soltanto il viso: i cor
 - CI avviata per entrambi i commit; verificare la run più recente prima di considerare completato il passaggio.
 - Prossimo lavoro grafico: raccordi anatomici (spalle/collo, gomiti, ginocchia), proporzioni testa-corpo e abbigliamento aderente al rig; poi animazioni. Evitare di fermarsi al solo volto.
 - Richiesta esplicita: proseguire senza chiedere micro-approvazioni e registrare direttamente nel repository.
+
+
+## Aggiornamento operativo — ripresa lavoro (13/12/2026, 13:35)
+
+### Stato verificato live
+
+- PR #4 `feat/character-visual-polish` aggiornata fino al commit `6963b707bb816e8d3f499938768649627f0a3496`.
+- Ultima CI precedente alla modifica lifecycle: run [49109576561](https://github.com/Logg84/volley-doll-Gaia/actions/runs/49109576561), conclusione `success` sul commit `c5da56a`.
+- Dopo l'ultimo intervento sono partite nuove CI: [49110059973](https://github.com/Logg84/volley-doll-Gaia/actions/runs/49110059973) (codice preview `b814b00`) e [49110065074](https://github.com/Logg84/volley-doll-Gaia/actions/runs/49110065074) (documentazione `6963b70`). Al momento dell'aggiornamento risultano `in_progress`; TypeScript e test unitari/motion sono PASS su entrambe, la build/browser è ancora in esecuzione.
+- Corretto il teardown di `DollPreview`: la bambola viene smontata con `disposeDoll`; pavimento e render list locali vengono liberati esplicitamente; rimossa la dispose generica duplicata delle geometrie.
+- Dettaglio registrato in `docs/VISUAL-POLISH-2026-12-13.md` sul branch grafico.
+
+### Stato funzionale da non sovrastimare
+
+- Camera: pipeline MediaPipe e MotionGestures esistenti, con controllo ibrido collegato agli input touch; PR #5 elimina `new Function` per la CSP. Nessuna prova fisica su smartphone né verifica di compatibilità su dispositivi reali ancora effettuata.
+- Gameplay/IA: PR #6 normalizza il vettore d'avvicinamento al servizio; verificare ulteriori chiamate `setAIMove` e la partita completa, non solo il test mirato.
+- Controller: supporto gamepad non ancora implementato.
+- Multiplayer: assenti backend, account, matchmaking, stanze e sincronizzazione; serve progettazione e implementazione dedicata dopo la stabilizzazione del gameplay.
+- Grafica: i miglioramenti procedurali attuali non equivalgono ancora al personaggio 3D di qualità finale approvato come reference B+C; occorrono ulteriori passaggi su silhouette, viso, capelli, divisa, rig e animazioni con verifica visiva degli screenshot.
+
+### Prossimi passi tecnici
+
+1. Attendere e verificare entrambe le CI `49110059973` e `49110065074`; se falliscono, leggere i log e correggere prima di proseguire.
+2. Proseguire sul personaggio campione e acquisire/controllare screenshot aggiornati del nuovo commit, non riutilizzare artifact precedenti come prova visiva.
+3. Audit gameplay: coprire 1v1/2v2, rally, collisioni, servizio, rotazioni, transizioni set e tutte le direzioni IA.
+4. Integrare controller/gamepad mantenendo touch e tastiera.
+5. Consolidare camera ibrida (permessi, errori, perdita tracking, calibrazione, pulizia stream e prestazioni).
+6. Disegnare e implementare backend multiplayer autorevole con test di rete e riconnessione.
+7. Solo a completamento delle verifiche browser, passare alle prove concordate sullo smartphone dell'utente.
+
+Non fare merge automatici: le PR restano draft e `main` resta intatta senza consenso esplicito.
