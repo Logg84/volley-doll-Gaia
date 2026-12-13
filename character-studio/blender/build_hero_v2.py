@@ -256,3 +256,5 @@ bpy.context.view_layer.objects.active=rig
 bpy.ops.export_scene.gltf(filepath=os.path.join(OUT,"hero_v2.glb"),export_format="GLB",use_selection=True,export_animations=True)
 bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT,"hero_v2.blend"))
 print("HERO_V2_BUILD_OK")
+
+# Rebuild with Blender supplied by Ubuntu runner package.
