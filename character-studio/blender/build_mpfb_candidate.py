@@ -61,7 +61,7 @@ macro = TargetService.get_default_macro_info_dict()
 macro.update(
     gender=0.0,        # MPFB: 0 = femmina, 1 = maschio
     age=0.5,           # 0.5 = giovane adulta (25 anni); sotto 0.5 = eta infantile
-    muscle=0.66, weight=0.45, height=0.62, proportions=0.75, cupsize=0.40, firmness=0.60,
+    muscle=0.78, weight=0.45, height=0.62, proportions=0.75, cupsize=0.40, firmness=0.60,
 )
 # scale=0.1: la mesh MakeHuman e in decimetri
 human = HumanService.create_human(mask_helpers=True, detailed_helpers=True, extra_vertex_groups=True,
@@ -213,8 +213,8 @@ def ratios(c):
 CONCEPT = {
     "occhio_larghezza/D": 0.57, "occhio_apertura/D": 0.23, "naso_larghezza/D": 0.43,
     "bocca_larghezza/D": 0.80, "occhi_naso/D": 0.73, "occhi_bocca/D": 1.02, "occhi_mento/D": 1.69,
-    "mandibola/D": 1.62, "testa/H": 0.120, "spalle/H": 0.232, "vita/H": 0.137,
-    "fianchi/H": 0.200, "cavallo/H": 0.505,
+    "mandibola/D": 1.62, "testa/H": 0.120, "spalle/H": 0.262, "vita/H": 0.137,
+    "fianchi/H": 0.192, "cavallo/H": 0.505,
 }
 PARAMS = {
     "occhio_scala": pair("{s}-eye-scale-{w}", "decr", "incr", True),
@@ -238,7 +238,8 @@ PARAMS = {
 # scelte di stile fisse: forma ovale, occhi a mandorla, labbra piene, collo sottile
 STYLE = (("head-oval", 0.5), ("head-invertedtriangular", 0.25), ("l-eye-corner2-up", 0.3),
          ("r-eye-corner2-up", 0.3), ("mouth-upperlip-volume-incr", 0.35), ("mouth-lowerlip-volume-incr", 0.35),
-         ("mouth-angles-up", 0.25), ("nose-point-width-decr", 0.3), ("neck-scale-horiz-decr", 0.3),
+         ("mouth-angles-up", 0.6), ("l-ear-wing-decr", 0.8), ("r-ear-wing-decr", 0.8),
+         ("l-ear-scale-decr", 0.4), ("r-ear-scale-decr", 0.4), ("nose-point-width-decr", 0.3), ("neck-scale-horiz-decr", 0.3),
          ("chin-prominent-decr", 0.1))
 STYLED = BASE + sum(w * delta(n) for n, w in STYLE)
 
@@ -291,7 +292,32 @@ assert err(after) < err(before), "adattamento peggiorativo"
 
 # applica la forma, porta l'atleta a 1,80 m ed elimina le shape key
 final = shaped(w)
+
+
+def smooth01(t):
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+# occhi piu grandi (stile anime moderato): stessa mappa continua per palpebre e bulbo
+el, er = final[EYE["l"]].mean(0), final[EYE["r"]].mean(0)
+D_fit = np.linalg.norm(el - er)
+ez = (el[2] + er[2]) / 2
+for c in (el, er):
+    off = final - c
+    gain = 0.22 * (1 - smooth01((np.linalg.norm(off, axis=1) - 0.34 * D_fit) / (0.46 * D_fit)))
+    final[:, 0] += off[:, 0] * gain
+    final[:, 2] += off[:, 2] * gain * 1.15
+# calotta cranica: meno alta e piu piena ai lati (correzione dell'effetto a uovo)
+upper = final[:, 2] > ez
+widen = 0.09 * smooth01((final[:, 2] - ez) / (0.9 * D_fit))
+final[upper, 0] *= 1 + widen[upper]
+z0 = ez + 0.55 * D_fit
+dome = final[:, 2] > z0
+final[dome, 2] = z0 + (final[dome, 2] - z0) * 0.80
 final *= 1.80 / (final[BODY, 2].max() - final[BODY, 2].min())
+for k, v in ratios(final).items():
+    print(f"FINALE {k:22s} scheda={CONCEPT[k]:.3f} modello={v:.3f}")
 lips = set()
 for n in ("mouth-upperlip-volume-incr", "mouth-lowerlip-volume-incr"):
     lips |= set(body_moved(delta(n), 0.3).tolist())
@@ -380,6 +406,46 @@ def marked(name):
 
 lip_ids = set(marked("vd_lip"))
 pt = {k: human.data.vertices[marked(k)[0]].co.copy() for k in ("vd_corner_a", "vd_corner_b", "vd_lid_up")}
+lip_att = human.data.attributes.new("vd_lipf", "FLOAT", "POINT")
+for i in lip_ids:
+    lip_att.data[i].value = 1.0
+bone_names = {g.index: g.name for g in human.vertex_groups}
+ARM = ("lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky")
+nk = rig.data.bones["neck_01"].head_local.z
+thigh = rig.data.bones["thigh_l"]
+hem = thigh.head_local.z - 0.38 * (thigh.head_local.z - thigh.tail_local.z)
+z_v, z_top, x_neck, z_pit, x_pit, x_top = nk - 0.085, nk + 0.004, 0.062, nk - 0.17, 0.138, 0.108
+
+bm = bmesh.new()
+bm.from_mesh(human.data)
+deform = bm.verts.layers.deform.verify()
+lipf = bm.verts.layers.float["vd_lipf"]
+
+
+def is_arm(v):
+    d = v[deform]
+    return bool(d) and bone_names[max(d.keys(), key=lambda k: d[k])].startswith(ARM)
+
+
+def cut(co, no, keep):
+    faces = [f for f in bm.faces if keep(f) and not any(is_arm(v) for v in f.verts)]
+    geom = list({e for f in faces for e in f.edges}) + faces + list({v for f in faces for v in f.verts})
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=Vector(no).normalized(), dist=1e-5)
+
+
+cut((0, 0, hem), (0, 0, 1), lambda f: abs(f.calc_center_median().x) < 0.25)
+for side in (-1, 1):
+    near = lambda f, side=side: f.calc_center_median().x * side > -0.01 and abs(f.calc_center_median().x) < 0.2 \
+        and nk - 0.2 < f.calc_center_median().z < nk + 0.03
+    cut((0, 0, z_v), (-side * (z_top - z_v), 0, x_neck), near)
+    cut((side * x_pit, 0, z_pit), (z_top - z_pit, 0, side * (x_pit - x_top)), near)
+lip_edges = list({e for f in bm.faces if any(v[lipf] > 0.5 for v in f.verts) for e in f.edges})
+bmesh.ops.subdivide_edges(bm, edges=lip_edges, cuts=2, use_grid_fill=True)
+bm.to_mesh(human.data)
+bm.free()
+human.data.update()
+lip_value = [d.value for d in human.data.attributes["vd_lipf"].data]
+is_eye = [d.value == 1 for d in human.data.attributes[layer_name].data]
 names = {g.index: g.name for g in human.vertex_groups}
 
 
@@ -388,9 +454,6 @@ def dominant(v):
 
 
 dom = [names[dominant(v)] for v in human.data.vertices]
-thigh = rig.data.bones["thigh_l"]
-shorts_z = thigh.head_local.z - 0.38 * (thigh.head_local.z - thigh.tail_local.z)
-TORSO = {"pelvis", "spine_01", "spine_02", "spine_03", "breast_l", "breast_r"}
 eye_centres = []
 for side in (-1, 1):
     pts = [v.co for v, e in zip(human.data.vertices, is_eye) if e and v.co.x * side > 0]
@@ -401,13 +464,32 @@ for p in human.data.polygons:
     c = p.center
     if all(is_eye[i] for i in p.vertices):
         p.material_index = 2
-    elif all(i in lip_ids for i in p.vertices):
-        p.material_index = 3
     else:
-        kit = sum(dom[i] in TORSO or (dom[i].startswith("thigh") and human.data.vertices[i].co.z > shorts_z)
-                  for i in p.vertices)
-        p.material_index = 1 if kit * 2 > len(p.vertices) else 0
-for name in (layer_name, "vd_lip", "vd_corner_a", "vd_corner_b", "vd_lid_up"):
+        ax, z = abs(c.x), c.z
+        arm = all(dom[i].startswith(ARM) for i in p.vertices)
+        neckline = ax < x_neck and z > z_v + ax * (z_top - z_v) / x_neck
+        armhole = z > z_pit and ax > x_pit + (z - z_pit) * (x_top - x_pit) / (z_top - z_pit)
+        kit = not arm and hem < z < z_top and ax < 0.25 and not neckline and not armhole
+        p.material_index = 1 if kit else 0
+
+# pelle con colore per vertice: labbra sfumate e lieve rossore sulle guance
+skin_col = np.array((0.62, 0.33, 0.21))
+lip_col = np.array((0.50, 0.11, 0.09))
+D_eye = (eye_centres[1][0] - eye_centres[0][0]).length
+cheeks = [Vector((c.x * 1.25, c.y, c.z - 0.62 * D_eye)) for c, _ in eye_centres]
+col = human.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+for i, v in enumerate(human.data.vertices):
+    blush = sum(math.exp(-((v.co.x - q.x) ** 2 + (v.co.z - q.z) ** 2) / (0.25 * D_eye) ** 2)
+                for q in cheeks if v.co.y < q.y + 0.03)
+    rgb = skin_col + min(blush, 1) * 0.35 * (np.array((0.66, 0.20, 0.15)) - skin_col)
+    t = min(max((lip_value[i] - 0.35) / 0.3, 0.0), 1.0)
+    rgb = rgb + t * t * (3 - 2 * t) * (lip_col - rgb)
+    col.data[i].color = (*rgb, 1.0)
+skin_nodes = human.data.materials[0].node_tree
+vc = skin_nodes.nodes.new("ShaderNodeVertexColor")
+vc.layer_name = "Color"
+skin_nodes.links.new(vc.outputs["Color"], skin_nodes.nodes["Principled BSDF"].inputs["Base Color"])
+for name in (layer_name, "vd_lip", "vd_lipf", "vd_corner_a", "vd_corner_b", "vd_lid_up"):
     human.data.attributes.remove(human.data.attributes[name])
 
 # ---------- 5b. iride, sopracciglia e ciglia come geometria aderente ----------
@@ -433,6 +515,9 @@ def add_mesh(name, verts, faces, slot):
     for p in me.polygons:
         p.material_index = slot
         p.use_smooth = True
+    attr_col = me.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+    for d in attr_col.data:
+        d.color = (1, 1, 1, 1)
     o = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(o)
     o.vertex_groups.new(name="head").add(range(len(verts)), 1.0, "REPLACE")
@@ -467,20 +552,20 @@ def curve(a, m, b, n=12):
 for centre, radius in eye_centres:
     side = 1 if centre.x > 0 else -1
     cx, cz = centre.x, centre.z
-    disc("VD_iris", cx, cz, 0.105 * D, 0.0003, 5)
-    disc("VD_pupil", cx, cz, 0.048 * D, 0.0006, 6)
+    disc("VD_iris", cx, cz, 0.125 * D, 0.0003, 5)
+    disc("VD_pupil", cx, cz, 0.058 * D, 0.0006, 6)
     disc("VD_glint", cx - 0.035 * D, cz + 0.04 * D, 0.018 * D, 0.0009, 7, 8)
     # sopracciglio: interno basso, apice al terzo esterno, coda in discesa
-    brow = curve((cx - side * 0.34 * D, cz + 0.23 * D), (cx + side * 0.04 * D, cz + 0.35 * D),
-                 (cx + side * 0.38 * D, cz + 0.32 * D))
-    strip("VD_brow", brow, [0.105 * D * (1 - 0.75 * i / 11) for i in range(12)], 0.0012, 4)
+    brow = curve((cx - side * 0.36 * D, cz + 0.24 * D), (cx + side * 0.08 * D, cz + 0.38 * D),
+                 (cx + side * 0.42 * D, cz + 0.31 * D))
+    strip("VD_brow", brow, [0.16 * D * (1 - 0.72 * i / 11) for i in range(12)], 0.0012, 4)
 
 ca, cb, up = pt["vd_corner_a"], pt["vd_corner_b"], pt["vd_lid_up"]
 inner, outer = sorted((ca, cb), key=lambda p: abs(p.x))
 for side in (-1, 1):
     lash = curve((side * abs(inner.x), inner.z), (side * abs(up.x), up.z),
                  (side * (abs(outer.x) + 0.04 * D), outer.z + 0.025 * D))
-    strip("VD_lash", lash, [D * (0.012 + 0.045 * i / 11) for i in range(12)], 0.0015, 4)
+    strip("VD_lash", lash, [D * (0.028 + 0.075 * i / 11) for i in range(12)], 0.0015, 4)
 
 bpy.ops.object.select_all(action="DESELECT")
 for o in decor + [human]:
