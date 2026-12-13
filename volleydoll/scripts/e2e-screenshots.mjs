@@ -52,6 +52,12 @@ try {
   await page.mouse.up();
   await page.waitForTimeout(250);
   await page.screenshot({ path: `${out}/04-character-bc-back.png`, fullPage: true });
+  await page.getByText("Viso", { exact: true }).click();
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: `${out}/05-character-bc-face-detail.png`, fullPage: true });
+  await page.getByText("Capelli", { exact: true }).click();
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: `${out}/06-character-bc-hair-detail.png`, fullPage: true });
   await page.getByRole("button", { name: /Menu/ }).click();
 
   await page.getByRole("button", { name: /Partita singola/ }).click();
@@ -79,15 +85,15 @@ try {
   // Controllo immediato all'avvio, prima che l'IA completi la formazione.
   const initialState = await page.evaluate(() => window.__vdDebug(true));
   assertTwoPerTeam(initialState, "Posizionamento iniziale");
-  await page.screenshot({ path: `${out}/05-match-2v2-start.png`, fullPage: true });
+  await page.screenshot({ path: `${out}/07-match-2v2-start.png`, fullPage: true });
 
   // Controllo anche dopo che l'IA ha avuto il tempo di prendere posizione.
   await page.waitForTimeout(2500);
   const state = await page.evaluate(() => window.__vdDebug(true));
   assertTwoPerTeam(state, "Posizionamento dopo 2,5 secondi");
 
-  await page.screenshot({ path: `${out}/06-match-2v2.png`, fullPage: true });
-  await page.screenshot({ path: `${out}/07-match-2v2-viewport.png` });
+  await page.screenshot({ path: `${out}/08-match-2v2.png`, fullPage: true });
+  await page.screenshot({ path: `${out}/09-match-2v2-viewport.png` });
 
   // Smoke test responsive su smartphone: menu, avvio partita e canvas.
   const mobile = await browser.newPage({
@@ -101,7 +107,7 @@ try {
     if (message.type() === "error") errors.push(`mobile: ${message.text()}`);
   });
   await mobile.goto(baseURL, { waitUntil: "networkidle", timeout: 60_000 });
-  await mobile.screenshot({ path: `${out}/08-mobile-home.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
+  await mobile.screenshot({ path: `${out}/10-mobile-home.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
   await mobile.getByRole("button", { name: /Partita singola/ }).click();
   await mobile.getByRole("button", { name: /Inizia la partita/ }).click();
   const mobileCanvas = mobile.locator("canvas.game-canvas");
@@ -110,7 +116,7 @@ try {
   if (!canvasBox || canvasBox.width < 300 || canvasBox.height < 500) {
     throw new Error(`Canvas mobile non correttamente dimensionato: ${JSON.stringify(canvasBox)}`);
   }
-  await mobile.screenshot({ path: `${out}/09-mobile-match.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
+  await mobile.screenshot({ path: `${out}/11-mobile-match.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
   await mobile.close();
 
   if (errors.length) {
