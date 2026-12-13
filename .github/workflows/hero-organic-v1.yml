@@ -16,11 +16,12 @@ jobs:
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
-      - name: Install Blender from Ubuntu packages
+      - name: Install Blender and GLB exporter dependency
         run: |
           sudo apt-get update
-          sudo apt-get install -y blender
+          sudo apt-get install -y blender python3-numpy
           blender --version
+          blender -b --python-expr "import numpy; print('NumPy available:', numpy.__version__)"
       - name: Generate hero
         run: |
           mkdir -p character-studio/output_v2
