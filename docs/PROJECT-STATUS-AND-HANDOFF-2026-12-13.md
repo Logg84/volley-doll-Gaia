@@ -159,3 +159,5 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - Ridotti ulteriormente i volumi sferici sulle spalle della maglia, appiattendoli e integrandoli meglio nella linea trapezio-deltoide per evitare l'effetto spallina/pallina.
 
 - Aggiornato il kit predefinito della nuova giocatrice campione: maglia e shorts navy, numeri/dettagli bianchi, fascia capelli rosa, ginocchiere navy e scarpe chiare. Il preset si applica ai nuovi salvataggi/personaggi predefiniti; non sovrascrive i salvataggi già presenti dell'utente.
+
+- Rifinito il volto anime: occhi leggermente più espressivi e sporgenti dal piano del viso, ponte nasale e guance ridotti per evitare volumi troppo caricaturali; mantenute espressioni e opzioni di personalizzazione.
