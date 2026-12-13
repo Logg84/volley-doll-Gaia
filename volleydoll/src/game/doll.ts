@@ -321,7 +321,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
 
   const upperMesh = new THREE.Mesh(
     taperedLimbGeometry(upper, upperR, [[0, 0.68], [0.12, 0.86], [0.34, 1.02], [0.62, 1.08], [0.86, 0.9], [1, 0.72]]),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   upperMesh.position.y = -upper / 2;
   upperMesh.castShadow = true;
@@ -345,7 +345,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   // sfera del gomito: copre il varco quando il braccio si piega
   const elbowBall = new THREE.Mesh(
     new THREE.SphereGeometry(upperR * 0.84, 16, 12),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   elbowBall.scale.set(1.08, 0.82, 0.96);
   elbowBall.castShadow = true;
@@ -353,7 +353,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
 
   const lowerMesh = new THREE.Mesh(
     taperedLimbGeometry(lower, upperR * 0.95, [[0, 0.64], [0.14, 0.78], [0.42, 0.92], [0.68, 0.96], [0.88, 0.78], [1, 0.58]]),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   lowerMesh.position.y = -lower / 2;
   lowerMesh.castShadow = true;
@@ -363,14 +363,14 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   hand.position.set(0, -lower + upperR * 0.02, upperR * 0.16);
   const palm = new THREE.Mesh(
     new THREE.CapsuleGeometry(upperR * 0.68, lower * 0.17, 5, 14),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   palm.scale.set(1.08, 1, 0.8); // schiacciata palmo/dorso
   palm.position.y = -upperR * 0.55;
   palm.castShadow = true;
   const thumb = new THREE.Mesh(
     new THREE.CapsuleGeometry(upperR * 0.36, upperR * 0.7, 4, 12),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   thumb.scale.z = 0.85;
   thumb.rotation.z = side * 0.55;
@@ -384,7 +384,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
     const fingerLength = upperR * (0.72 - Math.abs(i - 1.5) * 0.08);
     const finger = new THREE.Mesh(
       new THREE.CapsuleGeometry(upperR * 0.145, fingerLength, 4, 8),
-      mat(cfg.skin, { flat: true }),
+      mat(cfg.skin, { rough: 0.76 }),
     );
     finger.position.set(spread, -upperR * (1.08 + (i === 1 || i === 2 ? 0.06 : 0)), upperR * 0.36);
     finger.rotation.z = (i - 1.5) * 0.035;
@@ -396,7 +396,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   // sfera del polso: raccordo avambraccio-mano
   const wristBall = new THREE.Mesh(
     new THREE.SphereGeometry(upperR * 0.74, 12, 10),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   wristBall.position.y = -lower * 0.96;
   wristBall.castShadow = true;
@@ -435,7 +435,7 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
   hipCap.castShadow = true;
   g.add(hipCap);
 
-  const thighMesh = new THREE.Mesh(taperedLimbGeometry(thigh, r, [[0, 0.68], [0.12, 0.9], [0.34, 1.12], [0.62, 1.08], [0.84, 0.88], [1, 0.7]]), mat(cfg.skin, { flat: true }));
+  const thighMesh = new THREE.Mesh(taperedLimbGeometry(thigh, r, [[0, 0.68], [0.12, 0.9], [0.34, 1.12], [0.62, 1.08], [0.84, 0.88], [1, 0.7]]), mat(cfg.skin, { rough: 0.76 }));
   thighMesh.position.y = -thigh / 2;
   thighMesh.castShadow = true;
 
@@ -457,20 +457,20 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
   // sfera del ginocchio: copre il varco quando la gamba si piega
   const kneeBall = new THREE.Mesh(
     new THREE.SphereGeometry(r * 0.76, 16, 12),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   kneeBall.scale.set(1.08, 0.82, 0.96);
   kneeBall.castShadow = true;
   knee.add(kneeBall);
 
-  const shinMesh = new THREE.Mesh(taperedLimbGeometry(shin, r * 0.95, [[0, 0.62], [0.12, 0.78], [0.34, 0.98], [0.56, 1.12], [0.78, 0.92], [1, 0.68]]), mat(cfg.skin, { flat: true }));
+  const shinMesh = new THREE.Mesh(taperedLimbGeometry(shin, r * 0.95, [[0, 0.62], [0.12, 0.78], [0.34, 0.98], [0.56, 1.12], [0.78, 0.92], [1, 0.68]]), mat(cfg.skin, { rough: 0.76 }));
   shinMesh.position.y = -shin / 2;
   shinMesh.castShadow = true;
 
   // polpaccio: il polpaccio ha volume, non è un bastone
   const calf = new THREE.Mesh(
     new THREE.SphereGeometry(r * 0.92, 12, 9),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   calf.scale.set(0.92, 1.45, 1.02);
   calf.position.set(0, -shin * 0.62, -r * 0.1);
@@ -480,7 +480,7 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
   // caviglia
   const ankleBall = new THREE.Mesh(
     new THREE.SphereGeometry(r * 0.68, 12, 10),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   ankleBall.position.set(0, -shin * 0.99, r * 0.05);
   knee.add(ankleBall);
@@ -591,13 +591,13 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
     headPositions.setXYZ(i, x * width, y, z * depth);
   }
   headGeometry.computeVertexNormals();
-  const headMesh = new THREE.Mesh(headGeometry, mat(cfg.skin, { flat: true }));
+  const headMesh = new THREE.Mesh(headGeometry, mat(cfg.skin, { rough: 0.76 }));
   headMesh.scale.set(0.97, 1.05, 0.97);
   headMesh.castShadow = true;
   g.add(headMesh);
 
   // mento e mascella: la testa non è più una semplice palla
-  const chin = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.5, 12, 9), mat(cfg.skin, { flat: true }));
+  const chin = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.5, 12, 9), mat(cfg.skin, { rough: 0.76 }));
   chin.scale.set(0.88, 0.82, 0.95);
   chin.position.set(0, -headR * 0.6, headR * 0.48);
   chin.castShadow = true;
@@ -607,13 +607,13 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   // Ponte nasale e punta: profilo delicato, leggibile anche a distanza.
   const noseBridge = new THREE.Mesh(
     new THREE.SphereGeometry(headR * 0.1, 12, 10),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   noseBridge.scale.set(0.62, 1.5, 0.58);
   noseBridge.position.set(0, -headR * 0.015, headR * 0.91);
   const nose = new THREE.Mesh(
     new THREE.SphereGeometry(headR * 0.13, 12, 10),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   nose.scale.set(1.05, 0.82, 0.9);
   nose.position.set(0, -headR * 0.14, headR * 1.02);
@@ -624,7 +624,7 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   for (const side of [-1, 1]) {
     const cheek = new THREE.Mesh(
       new THREE.SphereGeometry(headR * 0.22, 16, 12),
-      mat(cfg.skin, { flat: true }),
+      mat(cfg.skin, { rough: 0.76 }),
     );
     cheek.scale.set(1.12, 0.72, 0.42);
     cheek.position.set(side * headR * 0.52, -headR * 0.2, headR * 0.78);
@@ -635,7 +635,7 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
 
   // Orecchie con conca interna, sempre visibili anche con foto-volto.
   for (const side of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.18, 12, 10), mat(cfg.skin, { flat: true }));
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.18, 12, 10), mat(cfg.skin, { rough: 0.76 }));
     ear.position.set(side * headR * 0.98, 0, 0);
     ear.scale.set(0.5, 1, 0.8);
     const innerEar = new THREE.Mesh(
