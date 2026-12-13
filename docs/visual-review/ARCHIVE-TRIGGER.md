@@ -1,0 +1,1 @@
+This file triggers the archive workflow after its definition is present on the branch. The workflow should commit the source PNG renders into `assets/`.
