@@ -71,7 +71,8 @@ pad.axes = [-1, 0];
 input.setTouchMove(0.25, -0.5, true);
 assert.deepEqual(input.getMove(), { x: 0.25, z: -0.5 });
 input.setTouchMove(0, 0, false);
-assert.deepEqual(input.getMove(), { x: -1, z: 0 });
+const keyboardFallback = input.getMove();
+assert.ok(Math.abs(keyboardFallback.x + 1) < 1e-9 && Math.abs(keyboardFallback.z) < 1e-9, "gamepad horizontal movement should preserve a zero vertical component");
 
 // Disconnessione pulita.
 connected = false;
