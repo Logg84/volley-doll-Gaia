@@ -24,6 +24,7 @@ const assert = (cond: boolean, msg: string) => {
   // 25° punto senza 2 di vantaggio: B ne ha 0, quindi set finito
   const res = r.rallyPoint({ winner: 0, reason: "", detail: "" });
   assert(res.setEnded, "set vinto a 25-0");
+  assert(res.courtSwapNow, "cambio campo tra set consecutivi");
   assert(r.sets[0] === 1 && r.setNumber === 2, "set 1 vinto, si passa al set 2");
   assert(r.setScores[0] === "25-0", "score registrato 25-0");
 }
@@ -59,6 +60,7 @@ const assert = (cond: boolean, msg: string) => {
   for (let i = 0; i < 14; i++) r.rallyPoint({ winner: 0, reason: "", detail: "" });
   const res = r.rallyPoint({ winner: 0, reason: "", detail: "" });
   assert(res.setEnded && res.matchEnded, "15° punto chiude match al tie-break");
+  assert(!res.courtSwapNow, "nessun cambio campo dopo il set conclusivo");
   assert(r.winner === 0, "A campione");
   assert(r.setScores.length === 5, "5 set registrati");
 }
