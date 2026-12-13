@@ -44,6 +44,7 @@ export function stepBall(ball: BallState, dt: number, onEvent: (e: BallEvent) =>
   v.multiplyScalar(drag);
 
   // salva posizione precedente per rilevare attraversamenti piano z=0
+  const prevX = p.x;
   const prevZ = p.z;
   const prevY = p.y;
   p.addScaledVector(v, dt);
@@ -54,7 +55,7 @@ export function stepBall(ball: BallState, dt: number, onEvent: (e: BallEvent) =>
   if (Math.sign(prevZ) !== Math.sign(p.z) && prevZ !== 0) {
     const t = prevZ / (prevZ - p.z);
     const yAt = prevY + (p.y - prevY) * t;
-    const xAt = p.x - v.x * dt * (1 - t); // approssimazione
+    const xAt = prevX + (p.x - prevX) * t;
     if (Math.abs(xAt) > COURT.antennaX + 0.02) {
       events.push({ type: "crossed", side: p.z > 0 ? 1 : -1, aboveNet: yAt > COURT.netHeight, outsideAntenna: true });
       ball.dead = true; // palla fuori antenna: scambio morto
@@ -91,11 +92,19 @@ export function stepBall(ball: BallState, dt: number, onEvent: (e: BallEvent) =>
     } else {
       v.set(0, 0, 0); // palla ferma a terra
     }
+    // Il punto regolamentare è quello in cui la palla attraversa il piano
+    // del pavimento, non la posizione finale del frame: con velocità elevate
+    // la differenza può cambiare una chiamata dentro/fuori vicino alle righe.
+    const impactT = prevY > PHYS.ballRadius
+      ? Math.max(0, Math.min(1, (prevY - PHYS.ballRadius) / (prevY - p.y)))
+      : 1;
+    const impactX = prevX + (p.x - prevX) * impactT;
+    const impactZ = prevZ + (p.z - prevZ) * impactT;
     const insideCourt =
-      Math.abs(p.x) <= COURT.halfWidth + 0.05 && Math.abs(p.z) <= COURT.halfLength + 0.05;
-    const side: 1 | -1 = p.z >= 0 ? 1 : -1;
+      Math.abs(impactX) <= COURT.halfWidth + 0.05 && Math.abs(impactZ) <= COURT.halfLength + 0.05;
+    const side: 1 | -1 = impactZ >= 0 ? 1 : -1;
     if (!ball.dead) {
-      events.push({ type: "floor", pos: p.clone(), insideCourt, side });
+      events.push({ type: "floor", pos: new THREE.Vector3(impactX, PHYS.ballRadius, impactZ), insideCourt, side });
       ball.dead = true;
     }
   }
