@@ -13,7 +13,12 @@ export class InputSystem {
 
   // azioni a bordo (just pressed)
   private justPressed = new Set<ActionKey>();
-  private heldActions = new Set<ActionKey>();
+  private keyboardActions = new Set<ActionKey>();
+  private touchActions = new Set<ActionKey>();
+  private gamepadActions = new Set<ActionKey>();
+  private previousGamepadButtons = new Set<number>();
+  private gamepadMove = { x: 0, z: 0 };
+  private gamepadConnected = false;
   private keys = new Set<string>();
   private keyMap: Record<string, ActionKey | "up" | "down" | "left" | "right"> = {
     KeyW: "up", ArrowUp: "up",
@@ -54,21 +59,26 @@ export class InputSystem {
     if (!mapped) return;
     if (mapped === "up" || mapped === "down" || mapped === "left" || mapped === "right") return;
     this.justPressed.add(mapped as ActionKey);
-    this.heldActions.add(mapped as ActionKey);
+    this.keyboardActions.add(mapped as ActionKey);
   };
 
   private onKeyUp = (e: KeyboardEvent) => {
     this.keys.delete(e.code);
     const mapped = this.keyMap[e.code];
     if (mapped && mapped !== "up" && mapped !== "down" && mapped !== "left" && mapped !== "right") {
-      this.heldActions.delete(mapped as ActionKey);
+      this.keyboardActions.delete(mapped as ActionKey);
     }
   };
 
   private onBlur = () => {
     this.keys.clear();
     this.justPressed.clear();
-    this.heldActions.clear();
+    this.keyboardActions.clear();
+    this.touchActions.clear();
+    this.gamepadActions.clear();
+    this.previousGamepadButtons.clear();
+    this.gamepadMove = { x: 0, z: 0 };
+    this.gamepadConnected = false;
     this.moveX = 0;
     this.moveZ = 0;
     this.touchActive = false;
@@ -85,17 +95,73 @@ export class InputSystem {
 
   touchPress(a: ActionKey) {
     this.justPressed.add(a);
-    this.heldActions.add(a);
+    this.touchActions.add(a);
   }
 
   touchRelease(a: ActionKey) {
-    this.heldActions.delete(a);
+    this.touchActions.delete(a);
+  }
+
+  // ---- gamepad standard (layout browser Gamepad API) ----
+  private pollGamepad() {
+    if (typeof navigator === "undefined" || !navigator.getGamepads) return;
+    const pads = navigator.getGamepads();
+    const pad = Array.from(pads).find((candidate) => candidate?.connected) ?? null;
+    if (!pad) {
+      this.gamepadConnected = false;
+      this.gamepadMove = { x: 0, z: 0 };
+      this.gamepadActions.clear();
+      this.previousGamepadButtons.clear();
+      return;
+    }
+    this.gamepadConnected = true;
+    const deadzone = 0.18;
+    let x = pad.axes[0] ?? 0;
+    let z = -(pad.axes[1] ?? 0);
+    const magnitude = Math.hypot(x, z);
+    if (magnitude < deadzone) {
+      x = 0;
+      z = 0;
+    } else if (magnitude > 1) {
+      x /= magnitude;
+      z /= magnitude;
+    }
+    // D-pad standard: 12 up, 13 down, 14 left, 15 right.
+    const pressed = (index: number) => !!pad.buttons[index]?.pressed;
+    if (x === 0 && z === 0) {
+      x = (pressed(15) ? 1 : 0) - (pressed(14) ? 1 : 0);
+      z = (pressed(12) ? 1 : 0) - (pressed(13) ? 1 : 0);
+      const dpadLength = Math.hypot(x, z);
+      if (dpadLength > 1) { x /= dpadLength; z /= dpadLength; }
+    }
+    this.gamepadMove = { x, z };
+
+    const mapping: Array<[number, ActionKey]> = [
+      [0, "jump"], [1, "bagher"], [2, "palleggio"],
+      [3, "schiacciata"], [4, "scivolata"], [7, "serve"],
+    ];
+    const next = new Set<ActionKey>();
+    const nextButtons = new Set<number>();
+    for (const [index, action] of mapping) {
+      const down = pressed(index) || (index === 7 && (pad.buttons[index]?.value ?? 0) > 0.55);
+      if (down) {
+        next.add(action);
+        nextButtons.add(index);
+        if (!this.previousGamepadButtons.has(index)) this.justPressed.add(action);
+      }
+    }
+    this.gamepadActions = next;
+    this.previousGamepadButtons = nextButtons;
   }
 
   // ---- lettura per frame ----
   getMove(): { x: number; z: number } {
+    this.pollGamepad();
     if (this.touchActive) {
       return { x: this.touchX, z: this.touchY };
+    }
+    if (this.gamepadConnected && (this.gamepadMove.x !== 0 || this.gamepadMove.z !== 0)) {
+      return this.gamepadMove;
     }
     let x = 0;
     let z = 0;
@@ -112,10 +178,12 @@ export class InputSystem {
   }
 
   isHeld(a: ActionKey): boolean {
-    return this.heldActions.has(a);
+    this.pollGamepad();
+    return this.keyboardActions.has(a) || this.touchActions.has(a) || this.gamepadActions.has(a);
   }
 
   consume(a: ActionKey): boolean {
+    this.pollGamepad();
     if (this.justPressed.has(a)) {
       this.justPressed.delete(a);
       return true;
