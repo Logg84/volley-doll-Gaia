@@ -39,7 +39,7 @@ try {
     return !!s && (s.failed > 0 || s.loaded >= 4);
   }, { timeout: 30_000 });
   const heroStatus = await page.evaluate(() => window.__vdHeroModelStatus ?? null);
-  if (!heroStatus || heroStatus.loaded !== 4 || heroStatus.failed !== 0) {
+  if (!heroStatus || heroStatus.requested < 4 || heroStatus.loaded < 4 || heroStatus.failed !== 0 || heroStatus.loaded + heroStatus.failed !== heroStatus.requested) {
     throw new Error(`Modello MPFB2 non caricato su tutte le giocatrici: ${JSON.stringify(heroStatus)}`);
   }
 
