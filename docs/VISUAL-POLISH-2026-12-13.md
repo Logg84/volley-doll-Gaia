@@ -97,3 +97,8 @@ Correzioni applicate nel branch:
 - prossimo criterio di accettazione: screenshot frontale e tre-quarti devono mostrare chiaramente entrambi gli occhi, iridi, palpebre, sopracciglia, naso e bocca; poi confronto del volto con reference B+C.
 
 Questa correzione è stata motivata da ispezione effettiva degli screenshot browser. Il personaggio campione resta in iterazione e non va ancora esteso a tutto il roster.
+
+
+### Rifinitura occhi dopo la seconda ispezione screenshot
+
+La prima correzione ha reso visibili gli occhi, ma lo screenshot ravvicinato mostrava un effetto troppo sporgente/da occhi a sfera. Ridotta leggermente la scala degli occhi, aumentato l'appiattimento in profondità e riportato il volume più vicino alla superficie del cranio; sopracciglia e ciglia sono state riposizionate di conseguenza. La nuova verifica browser deve confermare che gli occhi siano leggibili ma integrati nel volto.
