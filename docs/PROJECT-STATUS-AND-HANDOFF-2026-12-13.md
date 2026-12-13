@@ -151,3 +151,5 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - Ridotti e appiattiti i volumi sferici di spalle e ginocchia per attenuare l'effetto articolazione a pallina.
 - Scarpe sportive allungate con suola più ampia e piccoli lacci in rilievo.
 - Questa passata mira a rendere la silhouette più atletica e continua; da verificare sugli screenshot aggiornati.
+
+- Rifiniti i raccordi: ridotti i volumi sferici di spalle, gomiti, polsi, anche, ginocchia e caviglie; orli pantaloncini e fascia vita più sottili; pannelli dei pantaloncini rastremati per attenuare l'aspetto a segmenti.
