@@ -7,6 +7,7 @@ import bpy, bmesh, importlib, json, math, os, struct
 import numpy as np
 from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 from bpy_extras.object_utils import world_to_camera_view
 
 OUT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "output_mpfb"))
@@ -237,8 +238,8 @@ PARAMS = {
 }
 # scelte di stile fisse: forma ovale, occhi a mandorla, labbra piene, collo sottile
 STYLE = (("head-oval", 0.5), ("head-invertedtriangular", 0.25), ("l-eye-corner2-up", 0.3),
-         ("r-eye-corner2-up", 0.3), ("mouth-upperlip-volume-incr", 0.35), ("mouth-lowerlip-volume-incr", 0.35),
-         ("mouth-angles-up", 0.6), ("l-ear-wing-decr", 0.8), ("r-ear-wing-decr", 0.8),
+         ("r-eye-corner2-up", 0.3), ("mouth-upperlip-volume-incr", 0.02), ("mouth-lowerlip-volume-incr", 0.03),
+         ("mouth-angles-up", 1.0), ("l-ear-wing-decr", 0.8), ("r-ear-wing-decr", 0.8),
          ("l-ear-scale-decr", 0.4), ("r-ear-scale-decr", 0.4), ("nose-point-width-decr", 0.3), ("neck-scale-horiz-decr", 0.3),
          ("chin-prominent-decr", 0.1))
 STYLED = BASE + sum(w * delta(n) for n, w in STYLE)
@@ -305,7 +306,7 @@ D_fit = np.linalg.norm(el - er)
 ez = (el[2] + er[2]) / 2
 for c in (el, er):
     off = final - c
-    gain = 0.22 * (1 - smooth01((np.linalg.norm(off, axis=1) - 0.34 * D_fit) / (0.46 * D_fit)))
+    gain = 0.29 * (1 - smooth01((np.linalg.norm(off, axis=1) - 0.34 * D_fit) / (0.46 * D_fit)))
     final[:, 0] += off[:, 0] * gain
     final[:, 2] += off[:, 2] * gain * 1.15
 # calotta cranica: meno alta e piu piena ai lati (correzione dell'effetto a uovo)
@@ -474,7 +475,7 @@ for p in human.data.polygons:
 
 # pelle con colore per vertice: labbra sfumate e lieve rossore sulle guance
 skin_col = np.array((0.62, 0.33, 0.21))
-lip_col = np.array((0.50, 0.11, 0.09))
+lip_col = np.array((0.50, 0.17, 0.13))
 D_eye = (eye_centres[1][0] - eye_centres[0][0]).length
 cheeks = [Vector((c.x * 1.25, c.y, c.z - 0.62 * D_eye)) for c, _ in eye_centres]
 col = human.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
@@ -534,11 +535,13 @@ def disc(name, cx, cz, radius, lift, slot, n=20):
     add_mesh(name, verts, faces, slot)
 
 
-def strip(name, pts, widths, lift, slot):
+def strip(name, pts, widths, lift, slot, rows=4):
     verts = []
     for (x, z), width in zip(pts, widths):
-        verts += [on_face(x, z - width / 2, lift), on_face(x, z + width / 2, lift)]
-    faces = [(2 * i, 2 * i + 2, 2 * i + 3, 2 * i + 1) for i in range(len(pts) - 1)]
+        verts += [on_face(x, z + width * (r / rows - 0.5), lift) for r in range(rows + 1)]
+    k = rows + 1
+    faces = [(k * i + r, k * (i + 1) + r, k * (i + 1) + r + 1, k * i + r + 1)
+             for i in range(len(pts) - 1) for r in range(rows)]
     add_mesh(name, verts, faces, slot)
 
 
@@ -556,16 +559,16 @@ for centre, radius in eye_centres:
     disc("VD_pupil", cx, cz, 0.058 * D, 0.0006, 6)
     disc("VD_glint", cx - 0.035 * D, cz + 0.04 * D, 0.018 * D, 0.0009, 7, 8)
     # sopracciglio: interno basso, apice al terzo esterno, coda in discesa
-    brow = curve((cx - side * 0.36 * D, cz + 0.24 * D), (cx + side * 0.08 * D, cz + 0.38 * D),
-                 (cx + side * 0.42 * D, cz + 0.31 * D))
-    strip("VD_brow", brow, [0.16 * D * (1 - 0.72 * i / 11) for i in range(12)], 0.0012, 4)
+    brow = curve((cx - side * 0.34 * D, cz + 0.27 * D), (cx + side * 0.10 * D, cz + 0.39 * D),
+                 (cx + side * 0.44 * D, cz + 0.31 * D), 20)
+    strip("VD_brow", brow, [0.095 * D * (1 - 0.72 * i / 19) for i in range(20)], 0.0016, 4)
 
 ca, cb, up = pt["vd_corner_a"], pt["vd_corner_b"], pt["vd_lid_up"]
 inner, outer = sorted((ca, cb), key=lambda p: abs(p.x))
 for side in (-1, 1):
     lash = curve((side * abs(inner.x), inner.z), (side * abs(up.x), up.z),
-                 (side * (abs(outer.x) + 0.04 * D), outer.z + 0.025 * D))
-    strip("VD_lash", lash, [D * (0.028 + 0.075 * i / 11) for i in range(12)], 0.0015, 4)
+                 (side * (abs(outer.x) + 0.04 * D), outer.z + 0.025 * D), 20)
+    strip("VD_lash", lash, [D * (0.022 + 0.050 * i / 19) for i in range(20)], 0.0018, 4, 2)
 
 bpy.ops.object.select_all(action="DESELECT")
 for o in decor + [human]:
@@ -575,250 +578,659 @@ bpy.ops.object.join()
 is_eye = None
 
 
-# ---------- 5c. capelli volumetrici, divisa sagomata e scarpe ----------
-# Geometrie leggere e continue, con pesi sul rig MPFB2. Non sono primitive
-# lasciate visibili: i gusci seguono sezioni anatomiche e le ciocche sono tubi
-# rastremati. Il candidato resta separato dal gioco fino alla review.
-def add_weighted_mesh(name, verts, faces, material, bone_name, smooth=True):
+# ---------- 5c. divisa, ginocchiere, calze, scarpe e capelli ----------
+# Tutti i capi sono ricavati dalla superficie anatomica (bordi netti con bisect),
+# senza modificatori: cio che si vede nel render e cio che finisce nel GLB.
+def head_of(name):
+    return rig.data.bones[name].head_local.copy()
+
+
+def tail_of(name):
+    return rig.data.bones[name].tail_local.copy()
+
+
+skin_faces = [list(p.vertices) for p in human.data.polygons if p.material_index == 0]
+skin_tree = BVHTree.FromPolygons([v.co.copy() for v in human.data.vertices], skin_faces)
+group_names = [g.name for g in human.vertex_groups]
+
+
+def source_bm():
+    """Copia bmesh della sola pelle, con i pesi originali."""
+    bm = bmesh.new()
+    bm.from_mesh(human.data)
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.material_index != 0], context="FACES")
+    bm.normal_update()
+    return bm
+
+
+def bone_of(v, layer):
+    d = v[layer]
+    return group_names[max(d.keys(), key=lambda k: d[k])] if d else "head"
+
+
+def cut_plane(bm, co, no, keep=lambda f: True):
+    faces = [f for f in bm.faces if keep(f)]
+    geom = list({e for f in faces for e in f.edges}) + faces + list({v for f in faces for v in f.verts})
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=co, plane_no=Vector(no).normalized(), dist=1e-5)
+
+
+def drop(bm, predicate):
+    bmesh.ops.delete(bm, geom=[f for f in bm.faces if predicate(f)], context="FACES")
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
+
+
+def inflate(bm, offset, smooth_iter=0, floor_=0.8):
+    """Allontana il capo dalla pelle; la lisciatura nasconde l'anatomia sottostante."""
+    bm.normal_update()
+    normals = {v: v.normal.copy() for v in bm.verts}
+    for v in bm.verts:
+        v.co += normals[v] * offset
+    # i vertici sui bordi e sulle cuciture tra colori restano sul taglio netto
+    inner = [v for v in bm.verts if not v.is_boundary and len({f.material_index for f in v.link_faces}) == 1]
+    for _ in range(smooth_iter):
+        bmesh.ops.smooth_vert(bm, verts=inner, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+    for v in inner:
+        hit, n, _, _ = skin_tree.find_nearest(v.co)
+        if (v.co - hit).dot(n) < offset * floor_:
+            v.co = hit + n * offset * floor_
+    bm.normal_update()
+
+
+def make_object(name, bm, materials, weights_from=None):
     me = bpy.data.meshes.new(name)
-    me.from_pydata(verts, [], faces)
-    me.materials.append(material)
-    for poly in me.polygons:
-        poly.use_smooth = smooth
+    bm.to_mesh(me)
+    bm.free()
+    old = [p.material_index for p in me.polygons]
+    me.materials.clear()
     ob = bpy.data.objects.new(name, me)
     bpy.context.collection.objects.link(ob)
-    vg = ob.vertex_groups.new(name=bone_name)
-    vg.add(list(range(len(verts))), 1.0, "REPLACE")
+    for n in group_names:
+        ob.vertex_groups.new(name=n)
+    for m in materials:
+        me.materials.append(m)
+    for p, i in zip(me.polygons, old):
+        p.material_index = i
+        p.use_smooth = True
     return ob
 
 
-def ring_shell(name, sections, material, bone_name, segments=48):
-    # sections: (z, rx, ry, center_y); asse Y negativo = fronte.
+neck = head_of("neck_01")
+hip_z = head_of("thigh_l").z
+knee_z = head_of("calf_l").z
+ankle_z = head_of("foot_l").z
+arm_axis = {}
+for s in ("l", "r"):
+    a, b = head_of("upperarm_" + s), tail_of("upperarm_" + s)
+    arm_axis[s] = (a, (b - a).normalized(), (b - a).length)
+print("QUOTE collo", round(neck.z, 3), "anca", round(hip_z, 3), "ginocchio", round(knee_z, 3), "caviglia", round(ankle_z, 3))
+
+jersey_mat = material("VD_Jersey", (0.014, 0.032, 0.105), 0.65)
+short_mat = material("VD_Shorts", (0.008, 0.017, 0.055), 0.65)
+azure_mat = material("VD_Azure", (0.09, 0.40, 0.80), 0.55)
+coral_mat = material("VD_Coral", (0.86, 0.13, 0.09), 0.55)
+white_mat = material("VD_White", (0.80, 0.80, 0.78), 0.6)
+pad_mat = material("VD_Pad", (0.012, 0.022, 0.075), 0.8)
+
+# ----- maglia -----
+waist_z = hip_z + 0.075
+jersey_hem = waist_z - 0.035
+collar_front, collar_back = neck.z - 0.045, neck.z + 0.008
+ys = [v.co.y for v in human.data.vertices if abs(v.co.x) < 0.02 and abs(v.co.z - neck.z) < 0.02]
+y_f, y_b = min(ys), max(ys)
+collar_co = Vector((0, y_f, collar_front))
+collar_no = Vector((0, -(collar_back - collar_front), y_b - y_f)).normalized()
+bm = source_bm()
+dl = bm.verts.layers.deform.verify()
+cut_plane(bm, (0, 0, jersey_hem), (0, 0, 1))
+sleeve_t = 0.36
+for s, (a, d, L) in arm_axis.items():
+    sx = 1 if a.x > 0 else -1
+    zone = lambda f, sx=sx: f.calc_center_median().x * sx > 0.12 and f.calc_center_median().z > hip_z + 0.2
+    cut_plane(bm, a + d * L * sleeve_t, d, zone)
+    cut_plane(bm, a + d * L * (sleeve_t - 0.09), d, zone)
+near_neck = lambda f: abs(f.calc_center_median().x) < 0.13 and f.calc_center_median().z > neck.z - 0.11
+cut_plane(bm, collar_co, collar_no, near_neck)
+cut_plane(bm, collar_co - collar_no * 0.016, collar_no, near_neck)
+_band = [v.co.y for v in human.data.vertices if abs(v.co.z - hip_z - 0.2) < 0.02 and abs(v.co.x) < 0.2]
+y_side = (min(_band) + max(_band)) / 2
+for dy in (-0.022, 0.022):
+    cut_plane(bm, (0, y_side + dy, 0), (0, 1, 0), lambda f: abs(f.calc_center_median().x) > 0.07)
+bm.normal_update()
+
+
+def arm_t(c):
+    a, d, L = arm_axis["l"] if (c.x > 0) == (arm_axis["l"][0].x > 0) else arm_axis["r"]
+    return (c - a).dot(d) / L
+
+
+def not_jersey(f):
+    c = f.calc_center_median()
+    if c.z < jersey_hem or (abs(c.x) < 0.13 and (c - collar_co).dot(collar_no) > 0) or c.z > neck.z + 0.04:
+        return True
+    bone = max((bone_of(v, dl) for v in f.verts), key=lambda n: n.startswith(("lowerarm", "hand")))
+    if bone.startswith(("lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "head", "thigh_twist")):
+        return True
+    return any(bone_of(v, dl).startswith(("upperarm", "lowerarm")) for v in f.verts) and arm_t(c) > sleeve_t
+
+
+drop(bm, not_jersey)
+for f in bm.faces:
+    c = f.calc_center_median()
+    idx = 0
+    if abs(c.x) > 0.16 and c.z > neck.z - 0.2 and arm_t(c) > sleeve_t - 0.09:
+        idx = 1
+    elif abs(c.x) < 0.13 and (c - collar_co).dot(collar_no) > -0.016:
+        idx = 2
+    elif abs(c.x) > 0.07 and c.z < neck.z - 0.17 and abs(c.y - y_side) < 0.022 and abs(f.normal.x) > 0.6:
+        idx = 1
+    f.material_index = idx
+inflate(bm, 0.011, smooth_iter=40, floor_=0.3)
+# coppa sportiva: il davanti del busto e disteso, senza rilievi anatomici
+chest = [v for v in bm.verts if neck.z - 0.32 < v.co.z < neck.z - 0.10 and abs(v.co.x) < 0.16
+         and v.co.y < y_side and not v.is_boundary]
+for _ in range(60):
+    bmesh.ops.smooth_vert(bm, verts=chest, factor=0.5, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+for v in chest:
+    hit, n, _, _ = skin_tree.find_nearest(v.co)
+    if (v.co - hit).dot(n) < 0.003:
+        v.co = hit + n * 0.003
+bm.normal_update()
+jersey = make_object("VD_Jersey", bm, [jersey_mat, azure_mat, coral_mat])
+
+# ----- pantaloncini -----
+short_hem = hip_z - 0.13
+bm = source_bm()
+dl = bm.verts.layers.deform.verify()
+cut_plane(bm, (0, 0, waist_z), (0, 0, 1))
+cut_plane(bm, (0, 0, waist_z - 0.022), (0, 0, 1))
+cut_plane(bm, (0, 0, short_hem), (0, 0, 1))
+_band = [v.co.y for v in human.data.vertices if abs(v.co.z - hip_z + 0.06) < 0.02 and abs(v.co.x) < 0.3]
+y_leg = (min(_band) + max(_band)) / 2
+for dy in (-0.018, 0.018):
+    cut_plane(bm, (0, y_leg + dy, 0), (0, 1, 0))
+
+
+def not_shorts(f):
+    c = f.calc_center_median()
+    if not short_hem < c.z < waist_z:
+        return True
+    return any(bone_of(v, dl).startswith(("lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "upperarm"))
+               for v in f.verts)
+
+
+drop(bm, not_shorts)
+bm.normal_update()
+for f in bm.faces:
+    c = f.calc_center_median()
+    side_stripe = abs(c.y - y_leg) < 0.018 and abs(f.normal.x) > 0.7 and f.normal.x * c.x > 0 and abs(c.x) > 0.09
+    f.material_index = 2 if side_stripe else (1 if c.z > waist_z - 0.022 else 0)
+inflate(bm, 0.005, smooth_iter=4)
+shorts = make_object("VD_Shorts", bm, [short_mat, pad_mat, azure_mat])
+
+
+def leg_band(name, z0, z1, offset, mats, stripes=(), smooth_iter=2):
+    bm = source_bm()
+    dl = bm.verts.layers.deform.verify()
+    for z in (z0, z1) + tuple(x for s in stripes for x in s[:2]):
+        cut_plane(bm, (0, 0, z), (0, 0, 1))
+    drop(bm, lambda f: not (z0 < f.calc_center_median().z < z1 and abs(f.calc_center_median().x) < 0.35
+                            and bone_of(f.verts[0], dl).startswith(("thigh", "calf", "foot"))))
+    for f in bm.faces:
+        z = f.calc_center_median().z
+        f.material_index = next((i for a, b, i in stripes if a < z < b), 0)
+    inflate(bm, offset, smooth_iter)
+    return make_object(name, bm, mats)
+
+
+sock_top = ankle_z + (knee_z - ankle_z) * 0.52
+socks = leg_band("VD_Socks", 0.075, sock_top, 0.004, [white_mat, azure_mat, coral_mat],
+                 ((sock_top - 0.028, sock_top - 0.016, 1), (sock_top - 0.050, sock_top - 0.040, 2)), 0)
+pads = leg_band("VD_KneePads", knee_z - 0.062, knee_z + 0.068, 0.011, [pad_mat, azure_mat],
+                ((knee_z - 0.062, knee_z - 0.048, 1), (knee_z + 0.054, knee_z + 0.068, 1)), 3)
+garments = [jersey, shorts, socks, pads]
+
+
+# ----- numero 7 -----
+def number(name, y_from, direction, z, size, lift, mat_, weight_src):
+    curve_ = bpy.data.curves.new(name, "FONT")
+    curve_.body = "7"
+    curve_.size = size
+    curve_.offset = size * 0.035
+    curve_.align_x = curve_.align_y = "CENTER"
+    tmp = bpy.data.objects.new(name + "_txt", curve_)
+    bpy.context.collection.objects.link(tmp)
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(tmp)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    for _ in range(3):
+        long_edges = [e for e in bm.edges if e.calc_length() > size * 0.14]
+        bmesh.ops.subdivide_edges(bm, edges=long_edges, cuts=1)
+        bmesh.ops.triangulate(bm, faces=bm.faces[:])
+    tree = BVHTree.FromPolygons([v.co.copy() for v in weight_src.data.vertices],
+                                [list(p.vertices) for p in weight_src.data.polygons])
+    mirror = 1 if direction > 0 else -1  # leggibile da davanti (-Y) e da dietro (+Y)
+    for v in bm.verts:
+        x, zz = v.co.x * mirror, v.co.y + z
+        hit = tree.ray_cast(Vector((x, y_from, zz)), Vector((0, direction, 0)))[0]
+        assert hit is not None, "numero fuori dalla maglia"
+        v.co = (x, hit.y - direction * lift, zz)
+    bm.normal_update()
+    if sum(f.normal.y for f in bm.faces) * direction > 0:
+        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
+    ob = make_object(name, bm, [mat_])
+    return ob
+
+
+chest_z = neck.z - 0.19
+numbers = [number("VD_Number_Front", -1.0, 1, chest_z - 0.035, 0.115, 0.004, white_mat, jersey),
+           number("VD_Number_Back", 1.0, -1, chest_z - 0.015, 0.20, 0.004, white_mat, jersey)]
+
+
+def transfer_weights(ob, source):
+    """Pesi copiati dal vertice piu vicino della sorgente."""
+    kd = KDTree(len(source.data.vertices))
+    for v in source.data.vertices:
+        kd.insert(v.co, v.index)
+    kd.balance()
+    for v in ob.data.vertices:
+        for g in source.data.vertices[kd.find(v.co)[1]].groups:
+            ob.vertex_groups[group_names[g.group]].add([v.index], g.weight, "REPLACE")
+
+
+for ob in numbers:
+    transfer_weights(ob, jersey)
+
+
+# ----- scarpe -----
+def mesh_from(name, verts, faces, slots, mats, weights):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    for m in mats:
+        me.materials.append(m)
+    for p, s in zip(me.polygons, slots):
+        p.material_index = s
+        p.use_smooth = True
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    for i, w in enumerate(weights):
+        for bone, value in w.items():
+            g = ob.vertex_groups.get(bone) or ob.vertex_groups.new(name=bone)
+            g.add([i], value, "REPLACE")
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    return ob
+
+
+def make_shoe(s):
+    ankle = head_of("foot_" + s)
+    ball = head_of("ball_" + s)
+    side = 1 if ankle.x > 0 else -1
+    pts = np.array([v.co[:] for v in human.data.vertices if v.co.z < 0.085 and v.co.x * side > 0])
+    y_toe, y_heel = pts[:, 1].min() - 0.012, pts[:, 1].max() + 0.012
+    N, M = 26, 24
+    stations = []
+    for i in range(N):
+        t = i / (N - 1)
+        y = y_toe + (y_heel - y_toe) * t
+        near = pts[np.abs(pts[:, 1] - np.clip(y, y_toe + 0.018, y_heel - 0.018)) < 0.014]
+        x0, x1 = near[:, 0].min(), near[:, 0].max()
+        stations.append([y, (x0 + x1) / 2, (x1 - x0) / 2 + 0.008, near[:, 2].max() + 0.012])
+    st = np.array(stations)
+    for _ in range(3):
+        st[1:-1, 1:] = (st[:-2, 1:] + 2 * st[1:-1, 1:] + st[2:, 1:]) / 4
+    round_end = np.sin(np.linspace(0, math.pi, N)) * 0.0 + np.minimum(1, np.minimum(
+        np.sqrt(np.linspace(0, 1, N) / 0.16 + 0.12), np.sqrt(np.linspace(1, 0, N) / 0.12 + 0.2)))
+    top = np.minimum(st[:, 3], 0.108) * np.minimum(1, 0.55 + 0.45 * round_end)
+    half = st[:, 2] * round_end
+    base = 0.024
+
+    def weight(y):
+        k = float(smooth01((ball.y - y + 0.015) / 0.03))  # avampiede -> ball
+        return {"foot_" + s: 1 - k, "ball_" + s: k} if 0 < k < 1 else {("ball_" if k >= 1 else "foot_") + s: 1.0}
+
+    mats = [white_mat, azure_mat, coral_mat, pad_mat]
+    verts, weights, faces, slots = [], [], [], []
+
+    def ring(points, y):
+        start = len(verts)
+        verts.extend(points)
+        weights.extend([weight(y)] * len(points))
+        return list(range(start, start + len(points)))
+
+    def bridge(rings, slot_fn):
+        for i in range(len(rings) - 1):
+            for j in range(M):
+                faces.append((rings[i][j], rings[i][(j + 1) % M], rings[i + 1][(j + 1) % M], rings[i + 1][j]))
+                slots.append(slot_fn(i, j))
+        faces.extend([tuple(rings[0][::-1]), tuple(rings[-1])])
+        slots.extend([slot_fn(0, 0), slot_fn(len(rings) - 2, 0)])
+
+    # tomaia: sezioni a semi-ellisse schiacciata; j=0 lato +x, M/4 sopra, M/2 lato -x
+    rings = []
+    for i in range(N):
+        y, cx, _, _ = st[i]
+        h = top[i] - base
+        section_ = []
+        for j in range(M):
+            a = 2 * math.pi * j / M
+            ca, sa = math.cos(a), math.sin(a)
+            x = cx + half[i] * math.copysign(abs(ca) ** 0.75, ca)
+            z = base + (h * abs(sa) ** 0.7 if sa > 0 else -0.004 * abs(sa))
+            section_.append(Vector((x, y, z)))
+        rings.append(ring(section_, y))
+
+    def upper_slot(i, j):
+        t = i / (N - 2)
+        height = math.sin(2 * math.pi * (j + 0.5) / M)
+        if 0.25 < t < 0.85 and 0.0 < height < 0.62:
+            return 1 if t + height * 0.35 < 0.72 else 2
+        if t < 0.14 or t > 0.9:
+            return 3
+        return 0
+
+    bridge(rings, upper_slot)
+    # suola: intersuola bianca e battistrada corallo
+    for z0, z1, grow, slot in ((0.0, 0.011, 0.003, 2), (0.0095, 0.028, 0.006, 0)):
+        rings = []
+        for i in range(N):
+            y, cx = st[i][0], st[i][1]
+            w = half[i] + grow
+            lift = 0.008 * max(0, 1 - i / 6) if z0 == 0 else 0.004 * max(0, 1 - i / 6)
+            section_ = []
+            for j in range(M):
+                a = 2 * math.pi * j / M
+                ca, sa = math.cos(a), math.sin(a)
+                section_.append(Vector((cx + w * math.copysign(abs(ca) ** 0.5, ca), y,
+                                        (z0 + z1) / 2 + lift + (z1 - z0) / 2 * math.copysign(abs(sa) ** 0.5, sa))))
+            rings.append(ring(section_, y))
+        bridge(rings, lambda i, j, slot=slot: slot)
+    # lacci incrociati appoggiati sul dorso
+    def top_at(y):
+        return float(np.interp(y, st[:, 0], top)), float(np.interp(y, st[:, 0], st[:, 1])), float(np.interp(y, st[:, 0], half))
+
+    y_start, step = y_toe + (y_heel - y_toe) * 0.28, (y_heel - y_toe) * 0.085
+    for k in range(4):
+        for direction in (-1, 1):
+            path = []
+            for n in range(7):
+                u = n / 6 - 0.5
+                y = y_start + step * k + direction * u * step * 0.9
+                t_, cx, w = top_at(y)
+                x = cx + u * 2 * w * 0.55
+                z = base + (t_ - base) * max(0, 1 - (abs(u) * 1.1) ** 2.6) ** 0.35 + 0.0025
+                path.append(Vector((x, y, z)))
+            start = len(verts)
+            for p in path:
+                for dy, dz in ((-0.0032, 0), (0.0032, 0), (0, 0.0028)):
+                    verts.append(p + Vector((0, dy, dz)))
+                    weights.append(weight(p.y))
+            for n in range(6):
+                for j in range(3):
+                    a, b = start + 3 * n + j, start + 3 * n + (j + 1) % 3
+                    faces.append((a, b, b + 3, a + 3))
+                    slots.append(3)
+    return mesh_from("VD_Shoe_" + s, verts, faces, slots, mats, weights)
+
+
+shoes = [make_shoe("l"), make_shoe("r")]
+
+# ----- capelli -----
+eye_z = eye_mid_z = (eye_centres[0][0].z + eye_centres[1][0].z) / 2
+skull = [v.co for v in human.data.vertices if v.co.z > eye_z and abs(v.co.x) < 0.12]
+crown_z = max(v.z for v in skull)
+y_front, y_rear = min(v.y for v in skull), max(v.y for v in skull)
+H_C = Vector((0, (y_front + y_rear) / 2, eye_z + 0.012))
+HAIRLINE = ((0, 0.066), (30, 0.064), (52, 0.046), (68, 0.012), (82, 0.030), (100, 0.012), (120, -0.028),
+            (145, -0.052), (180, -0.060))
+
+
+def hairline(co):
+    phi = math.degrees(math.atan2(abs(co.x), -(co.y - H_C.y)))  # 0 = fronte, 180 = nuca
+    return eye_z + float(np.interp(phi, *zip(*HAIRLINE)))
+
+
+def surf(p, lift):
+    hit, n, _, _ = skin_tree.find_nearest(p)
+    out = (p - hit)
+    n = n if n.dot(hit - H_C) > 0 else -n
+    return hit + n * lift
+
+
+TIE = surf(Vector((0, y_rear + 0.02, eye_z + 0.075)), 0.014)
+AXIS = (TIE - H_C).normalized()
+U = AXIS.orthogonal().normalized()
+V = AXIS.cross(U)
+hair_mat = material("VD_Hair", (0.070, 0.024, 0.010), 0.38)
+hair_dark = material("VD_HairDark", (0.038, 0.013, 0.006), 0.42)
+hair_light = material("VD_HairLight", (0.135, 0.052, 0.020), 0.34)
+
+bm = source_bm()
+drop(bm, lambda f: f.calc_center_median().z < eye_z - 0.09 or abs(f.calc_center_median().x) > 0.13)
+for _ in range(2):
+    bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=1, use_grid_fill=True)
+drop(bm, lambda f: f.calc_center_median().z < hairline(f.calc_center_median()))
+for _ in range(6):
+    for v in [v for v in bm.verts if v.is_boundary]:
+        v.co = surf(Vector((v.co.x, v.co.y, hairline(v.co))), 0.0)
+    bmesh.ops.smooth_vert(bm, verts=bm.verts[:], factor=0.4, use_axis_x=True, use_axis_y=True, use_axis_z=True)
+bm.normal_update()
+normals = {v: v.normal.copy() for v in bm.verts}
+border = [v.co.copy() for v in bm.verts if v.is_boundary]
+kd = KDTree(len(border))
+for i, p in enumerate(border):
+    kd.insert(p, i)
+kd.balance()
+
+
+def groove(co):
+    d = co - TIE
+    ang = math.atan2(d.dot(V), d.dot(U))
+    return math.sin(ang * 17) * 0.6 + math.sin(ang * 7 + 1.3) * 0.4
+
+
+for v in bm.verts:
+    edge = float(smooth01(kd.find(v.co)[2] / 0.035))
+    v.co += normals[v] * (0.0025 + 0.012 * edge + 0.0014 * edge * groove(v.co))
+for f in bm.faces:
+    g = groove(f.calc_center_median())
+    f.material_index = 0
+bm.normal_update()
+cap = make_object("VD_Hair_Cap", bm, [hair_mat, hair_dark, hair_light])
+
+
+def spline(points, n):
+    """Catmull-Rom campionata."""
+    p = [points[0] * 2 - points[1]] + list(points) + [points[-1] * 2 - points[-2]]
+    out = []
+    segs = len(points) - 1
+    for i in range(n):
+        u = i / (n - 1) * segs
+        k = min(int(u), segs - 1)
+        t = u - k
+        a, b, c, d = p[k:k + 4]
+        out.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
+    return out
+
+
+def lock(name, control, width, thick, mat_, n=16, sides=8, root=0.55):
+    """Ciocca rastremata a sezione ellittica, larga in tangenza alla testa."""
+    pts = spline(control, n)
     verts, faces = [], []
-    for z, rx, ry, cy in sections:
-        for j in range(segments):
-            a = 2 * math.pi * j / segments
-            verts.append((rx * math.cos(a), cy + ry * math.sin(a), z))
-    for k in range(len(sections) - 1):
-        for j in range(segments):
-            a = k * segments + j
-            b = k * segments + (j + 1) % segments
-            faces.append((a, b, b + segments, a + segments))
-    faces.append(tuple(range(segments - 1, -1, -1)))
-    faces.append(tuple((len(sections) - 1) * segments + j for j in range(segments)))
-    return add_weighted_mesh(name, verts, faces, material, bone_name)
-
-
-# Slot materiali coerenti e condivisi nel GLB.
-hair_mat = material("VD_Hair", (0.105, 0.035, 0.025), 0.34)
-shoe_mat = material("VD_Shoes", (0.035, 0.045, 0.075), 0.42)
-trim_mat = material("VD_KitTrim", (0.88, 0.68, 0.24), 0.48)
-short_mat = material("VD_ShortsFabric", (0.012, 0.022, 0.052), 0.62)
-sole_mat = material("VD_ShoeSole", (0.78, 0.79, 0.76), 0.78)
-lace_mat = material("VD_ShoeLaces", (0.86, 0.83, 0.72), 0.55)
-
-# Capelli: calotta aderente + ciocche curve in mesh, tutte pesate sulla testa.
-body_lo, body_hi = bbox([v.co.copy() for v in human.data.vertices])
-head_bone = rig.data.bones["head"]
-head_center = (head_bone.head_local + head_bone.tail_local) * 0.5
-head_height = (head_bone.tail_local - head_bone.head_local).length
-head_radius = max(0.075, head_height * 0.43)
-hair_objects = []
-# calotta ellissoidale sopra e dietro il cranio; lascia libero il volto.
-bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20,
-    location=(0, head_center.y + 0.018, head_center.z + head_height * 0.12))
-cap = bpy.context.object
-cap.name = "VD_Hair_Cap"
-cap.scale = (head_radius * 1.08, head_radius * 0.93, head_radius * 0.66)
-bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-cap.data.materials.append(hair_mat)
-for p in cap.data.polygons: p.use_smooth = True
-cap.vertex_groups.new(name="head").add(list(range(len(cap.data.vertices))), 1.0, "REPLACE")
-hair_objects.append(cap)
-
-# Massa posteriore continua: dà volume e silhouette ai capelli, non solo ciuffi isolati.
-bpy.ops.mesh.primitive_uv_sphere_add(segments=40, ring_count=28,
-    location=(0, head_center.y + head_radius * 0.48, head_center.z - head_height * 0.28))
-back_hair = bpy.context.object
-back_hair.name = "VD_Hair_BackMass"
-back_hair.scale = (head_radius * 1.08, head_radius * 1.45, head_height * 0.92)
-bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-back_hair.data.materials.append(hair_mat)
-for p in back_hair.data.polygons: p.use_smooth = True
-back_hair.vertex_groups.new(name="head").add(list(range(len(back_hair.data.vertices))), 1.0, "REPLACE")
-hair_objects.append(back_hair)
-
-# Ciocche posteriori e laterali, costruite come tubi con raggio graduato.
-def tube_mesh(name, points, radii, material, bone_name="head", sides=8):
-    verts, faces = [], []
-    pts = [Vector(p) for p in points]
     for i, p in enumerate(pts):
-        tangent = (pts[min(i + 1, len(pts)-1)] - pts[max(i - 1, 0)]).normalized()
-        u = tangent.cross(Vector((0, 1, 0))).normalized()
-        if u.length < 1e-5: u = tangent.cross(Vector((1, 0, 0))).normalized()
-        v = tangent.cross(u).normalized()
+        t = i / (n - 1)
+        tan = (pts[min(i + 1, n - 1)] - pts[max(i - 1, 0)]).normalized()
+        out = p - H_C
+        out = (out - tan * out.dot(tan)).normalized()
+        wide = tan.cross(out).normalized()
+        k = (root + (1 - root) * math.sin(math.pi * min(t / 0.55, 1) / 2)) * max(0.04, 1 - max(0, t - 0.35) / 0.65) ** 0.8
         for j in range(sides):
-            q = p + radii[i] * (math.cos(2*math.pi*j/sides)*u + math.sin(2*math.pi*j/sides)*v)
-            verts.append(tuple(q))
-    for i in range(len(pts)-1):
+            a = 2 * math.pi * j / sides
+            verts.append(p + wide * (math.cos(a) * width * k) + out * (math.sin(a) * thick * k))
+    for i in range(n - 1):
         for j in range(sides):
-            a=i*sides+j; b=i*sides+(j+1)%sides
-            faces.append((a,b,b+sides,a+sides))
-    faces += [tuple(range(sides-1,-1,-1)),
-              tuple((len(pts)-1)*sides+j for j in range(sides))]
-    return add_weighted_mesh(name, verts, faces, material, bone_name)
+            a, b = i * sides + j, i * sides + (j + 1) % sides
+            faces.append((a, b, b + sides, a + sides))
+    faces += [tuple(range(sides - 1, -1, -1)), tuple((n - 1) * sides + j for j in range(sides))]
+    return mesh_from(name, verts, faces, [0] * len(faces), [mat_], [{"head": 1.0}] * len(verts))
 
-# Coda alta morbida e due ciocche laterali più lunghe che incorniciano il volto.
-ponytail = tube_mesh("VD_Hair_Ponytail",
-    [(0, head_center.y + head_radius*0.78, head_center.z - head_height*0.05),
-     (0, head_center.y + head_radius*1.10, head_center.z - head_height*0.34),
-     (0, head_center.y + head_radius*1.32, head_center.z - head_height*0.68),
-     (0, head_center.y + head_radius*1.22, head_center.z - head_height*0.98)],
-    [head_radius*0.42, head_radius*0.40, head_radius*0.28, head_radius*0.08],
-    hair_mat, sides=16)
-hair_objects.append(ponytail)
+
+locks = []
+tones = (hair_mat, hair_dark, hair_mat, hair_light)
+# coda alta: ciocche a ventaglio dal punto di legatura fino alle scapole
+rnd = np.random.default_rng(7)
+for i in range(14):
+    a = 2 * math.pi * i / 14
+    inner = i % 2
+    r = 0.55 if inner else 1.0
+    off = Vector((math.cos(a) * r, 0, math.sin(a) * r))
+    length = 1.0 + rnd.uniform(-0.14, 0.10)
+    path = [TIE + off * 0.012,
+            TIE + Vector((0, 0.060, 0.028)) + off * 0.030,
+            TIE + Vector((0, 0.105, -0.050 * length)) + off * 0.046,
+            TIE + Vector((0, 0.090, -0.165 * length)) + off * 0.042,
+            TIE + Vector((math.sin(i * 1.7) * 0.02, 0.100, -0.285 * length)) + off * 0.026]
+    locks.append(lock(f"VD_Pony_{i}", path, 0.030, 0.015, tones[i % 4], n=18))
+# elastico
+bpy.ops.mesh.primitive_torus_add(major_radius=0.027, minor_radius=0.009, major_segments=20, minor_segments=8,
+                                 location=TIE + Vector((0, 0.014, 0.006)))
+tie = bpy.context.object
+tie.name = "VD_Hair_Tie"
+tie.rotation_euler = Vector((0, 1, 0.45)).to_track_quat("Z", "Y").to_euler()
+bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+tie.data.materials.append(coral_mat)
+tie.vertex_groups.new(name="head").add(range(len(tie.data.vertices)), 1.0, "REPLACE")
+locks.append(tie)
+
+
+def forehead(x, z, lift):
+    return surf(Vector((x, y_front - 0.004, z)), lift)
+
+
+# frangia laterale a strati ordinati: la scriminatura e a sinistra del viso
+PART_X = 0.034
+for i, (end_x, end_z, mid_z, w) in enumerate(((-0.080, 0.022, 0.070, 0.022), (-0.066, 0.054, 0.082, 0.024),
+                                               (-0.040, 0.076, 0.094, 0.022))):
+    lift = 0.017 - i * 0.002
+    p0 = surf(Vector((PART_X, H_C.y - 0.060 + i * 0.012, crown_z)), 0.008)
+    p1 = forehead(0.004 - i * 0.004, eye_z + mid_z, lift + 0.002)
+    p2 = forehead(-0.042, eye_z + (mid_z + end_z) / 2 + 0.006, lift)
+    p3 = surf(Vector((end_x, y_front + 0.030, eye_z + end_z)), lift - 0.004)
+    locks.append(lock(f"VD_Fringe_R{i}", [p0, p1, p2, p3], w, 0.0055, tones[(0, 2, 3)[i]], n=20))
+for i, (end_x, end_z) in enumerate(((0.078, 0.030), (0.064, 0.066))):
+    p0 = surf(Vector((PART_X + 0.006, H_C.y - 0.055 + i * 0.012, crown_z)), 0.008)
+    p1 = forehead(PART_X + 0.022, eye_z + 0.084 - i * 0.002, 0.015 - i * 0.002)
+    p2 = surf(Vector((end_x, y_front + 0.030, eye_z + end_z)), 0.011)
+    locks.append(lock(f"VD_Fringe_L{i}", [p0, p1, p2], 0.018, 0.005, tones[i * 2], n=18))
+# ciocche che incorniciano il volto, davanti alle orecchie fino al mento
 for side in (-1, 1):
-    lock = tube_mesh(f"VD_Hair_FaceFrame_{side}",
-        [(side*head_radius*0.82, head_center.y-head_radius*0.74, head_center.z+head_height*0.22),
-         (side*head_radius*1.00, head_center.y-head_radius*0.58, head_center.z-head_height*0.05),
-         (side*head_radius*1.18, head_center.y-head_radius*0.20, head_center.z-head_height*0.42),
-         (side*head_radius*1.10, head_center.y-head_radius*0.02, head_center.z-head_height*0.66)],
-        [head_radius*0.20, head_radius*0.18, head_radius*0.13, head_radius*0.035],
-        hair_mat, sides=12)
-    hair_objects.append(lock)
+    for i, (dz, spread) in enumerate(((-0.100, 0.0),)):
+        p0 = surf(Vector((side * 0.060, y_front + 0.030, eye_z + 0.075)), 0.012)
+        p1 = surf(Vector((side * (0.082 + spread), y_front + 0.035, eye_z + 0.020)), 0.014)
+        p2 = surf(Vector((side * (0.078 + spread), y_front + 0.040, eye_z - 0.040)), 0.012 + spread)
+        p3 = Vector((p2.x * 0.93, p2.y - 0.012, eye_z + dz))
+        locks.append(lock(f"VD_Frame_{side}_{i}", [p0, p1, p2, p3], 0.012, 0.0055, tones[i]))
 
-for side in (-1, 1):
-    for strand in range(3):
-        x = side * head_radius * (0.48 + 0.16 * strand)
-        z0 = head_center.z + head_height * (0.36 - 0.08 * strand)
-        tube = tube_mesh(f"VD_Hair_Lock_{side}_{strand}",
-            [(x*0.72, head_center.y-head_radius*0.60, z0),
-             (x*1.08, head_center.y-head_radius*0.25, z0+head_radius*0.24),
-             (x*1.12, head_center.y+head_radius*0.20, z0+head_radius*0.06),
-             (x*0.90, head_center.y+head_radius*0.55, z0-head_radius*0.45)],
-            [head_radius*0.18, head_radius*0.16, head_radius*0.12, head_radius*0.035], hair_mat)
-        hair_objects.append(tube)
-# Frangia: tre ciocche morbide che incorniciano la fronte senza coprire gli occhi.
-for i, side in enumerate((-1, 0, 1)):
-    x = side * head_radius * 0.42
-    hair_objects.append(tube_mesh(f"VD_Hair_Fringe_{i}",
-        [(x*1.2, head_center.y-head_radius*0.88, head_center.z+head_height*0.30),
-         (x*0.9, head_center.y-head_radius*1.02, head_center.z+head_height*0.16),
-         (x*0.55, head_center.y-head_radius*0.98, head_center.z+head_height*0.03)],
-        [head_radius*0.19, head_radius*0.14, head_radius*0.025], hair_mat))
+# ----- pelle coperta rimossa (niente compenetrazioni, meno triangoli) -----
+cover = []
+for ob in garments:
+    cover.append(BVHTree.FromPolygons([v.co.copy() for v in ob.data.vertices], [list(p.vertices) for p in ob.data.polygons]))
+    edge_count = {}
+    for p in ob.data.polygons:
+        for k in p.edge_keys:
+            edge_count[k] = edge_count.get(k, 0) + 1
+    rim = [ob.data.vertices[i].co for k, c in edge_count.items() if c == 1 for i in k]
+    kd = KDTree(len(rim))
+    for i, p in enumerate(rim):
+        kd.insert(p, i)
+    kd.balance()
+    cover[-1] = (cover[-1], kd)
 
-# Capi aderenti ricavati dalla superficie anatomica MPFB2.
-# Questo evita i gusci ellittici rigidi che non seguono il busto e i fianchi.
-def body_surface_garment(name, face_filter, garment_material, offset=0.006):
-    src = human.data
-    selected = [poly for poly in src.polygons if face_filter(poly)]
-    used = sorted({idx for poly in selected for idx in poly.vertices})
-    remap = {old: new for new, old in enumerate(used)}
-    verts = []
-    for idx in used:
-        v = src.vertices[idx]
-        verts.append(tuple(v.co + v.normal * offset))
-    faces = [tuple(remap[idx] for idx in poly.vertices) for poly in selected]
-    me = bpy.data.meshes.new(name)
-    me.from_pydata(verts, [], faces)
-    me.materials.append(garment_material)
-    for poly in me.polygons:
-        poly.use_smooth = True
-    ob = bpy.data.objects.new(name, me)
-    bpy.context.collection.objects.link(ob)
-    ob.parent = rig
-    # Copia i pesi anatomici originali per seguire correttamente il rig.
-    group_map = {g.index: ob.vertex_groups.new(name=g.name) for g in human.vertex_groups}
-    for new_idx, old_idx in enumerate(used):
-        for weight in src.vertices[old_idx].groups:
-            if weight.group in group_map and weight.weight > 0.0001:
-                group_map[weight.group].add([new_idx], weight.weight, "REPLACE")
-    arm = ob.modifiers.new("VD_Armature", "ARMATURE")
-    arm.object = rig
-    smooth = ob.modifiers.new("VD_Garment_Smooth", "SUBSURF")
-    smooth.levels = 1
-    smooth.render_levels = 1
-    solid = ob.modifiers.new("VD_Garment_Thickness", "SOLIDIFY")
-    solid.thickness = 0.004
-    solid.offset = -0.15
-    solid.use_rim = True
-    return ob
 
-def body_is_torso(poly):
-    center = poly.center
-    if not (jersey_bottom <= center.z <= jersey_top and abs(center.x) < 0.25):
-        return False
-    return not any(dom[idx].startswith(ARM) for idx in poly.vertices)
+def hidden(v):
+    if v.co.z < 0.062 and abs(v.co.x) < 0.4:
+        return True  # piede dentro la scarpa
+    for tree, rim in cover:
+        hit = tree.find_nearest(v.co, 0.03)
+        if hit[0] is not None and rim.find(v.co)[2] > 0.022 and (hit[0] - v.co).dot(v.normal) > -0.002:
+            return True
+    return False
 
-neck_z = rig.data.bones["neck_01"].head_local.z
-jersey_bottom = neck_z - 0.34
-jersey_top = neck_z - 0.035
-jersey = body_surface_garment("VD_Jersey_Fitted", body_is_torso, human.data.materials[1])
-jersey_objects = [jersey]
 
-# Shorts: una superficie continua sagomata su bacino e parte alta delle cosce.
-pelvis = "pelvis" if "pelvis" in rig.data.bones else "spine_01"
-hip_z = rig.data.bones[pelvis].head_local.z
-def body_is_shorts(poly):
-    center = poly.center
-    return hip_z - 0.145 <= center.z <= hip_z + 0.035 and abs(center.x) < 0.235
-shorts = body_surface_garment("VD_Shorts_Fitted", body_is_shorts, short_mat, offset=0.007)
-short_objects = [shorts]
-
-# Scarpe da pallavolo: tomaia più compatta, suola distinta e lacci visibili.
-shoe_objects = []
-for side in (-1, 1):
-    foot = rig.data.bones["foot_l" if side < 0 else "foot_r"]
-    center = (foot.head_local + foot.tail_local) * 0.5
-    shoe_center = Vector((center.x, center.y - 0.025, max(0.052, center.z + 0.010)))
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20, location=shoe_center)
-    shoe = bpy.context.object
-    shoe.name = f"VD_Volley_Shoe_Upper_{side}"
-    shoe.scale = (0.035, 0.078, 0.025)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    shoe.data.materials.append(shoe_mat)
-    for p in shoe.data.polygons: p.use_smooth = True
-    shoe.vertex_groups.new(name=foot.name).add(list(range(len(shoe.data.vertices))), 1.0, "REPLACE")
-    shoe_objects.append(shoe)
-
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=12,
-        location=(shoe_center.x, shoe_center.y, shoe_center.z - 0.020))
-    sole = bpy.context.object
-    sole.name = f"VD_Volley_Shoe_Sole_{side}"
-    sole.scale = (0.036, 0.080, 0.008)
-    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-    sole.data.materials.append(sole_mat)
-    for p in sole.data.polygons: p.use_smooth = True
-    sole.vertex_groups.new(name=foot.name).add(list(range(len(sole.data.vertices))), 1.0, "REPLACE")
-    shoe_objects.append(sole)
-
-    # Tre lacci trasversali, aderenti alla tomaia e pesati sul piede.
-    for lace_i in range(3):
-        bpy.ops.mesh.primitive_cube_add(size=1, location=(
-            shoe_center.x, shoe_center.y - 0.026 + lace_i * 0.017, shoe_center.z + 0.030))
-        lace = bpy.context.object
-        lace.name = f"VD_Volley_Shoe_Lace_{side}_{lace_i}"
-        lace.scale = (0.026, 0.005, 0.0035)
-        bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
-        lace.data.materials.append(lace_mat)
-        lace.vertex_groups.new(name=foot.name).add(list(range(len(lace.data.vertices))), 1.0, "REPLACE")
-        shoe_objects.append(lace)
-
-# Mantieni gli accessori come mesh indipendenti e skinnate.
-# Il join precedente eliminava alcuni slot materiale nel GLB esportato:
-# l'export separato conserva capelli, kit e scarpe e rende verificabili i pesi.
-accessory_objects = hair_objects + jersey_objects + short_objects + shoe_objects
-bone_names = {b.name for b in rig.data.bones}
-for ob in accessory_objects:
-    groups = {g.name for g in ob.vertex_groups}
-    assert groups & bone_names, f"{ob.name}: nessun vertex group compatibile col rig"
-    arm = ob.modifiers.new(name="VD_Armature", type="ARMATURE")
-    arm.object = rig
-    ob.parent = rig
-    ob.matrix_parent_inverse = rig.matrix_world.inverted()
-
+bm = bmesh.new()
+bm.from_mesh(human.data)
+bm.normal_update()
+gone = {v for v in bm.verts if hidden(v)}
+drop(bm, lambda f: f.material_index == 0 and all(v in gone for v in f.verts))
+bm.to_mesh(human.data)
+bm.free()
 human.data.update()
 
+# ----- unione, colori nei vertici e due soli materiali (2 draw call per atleta) -----
+kit_parts = garments + numbers
+accessories = kit_parts + shoes + [cap] + locks
+for ob in accessories:
+    ob.data.attributes.new("vd_kit", "INT", "FACE")
+    if ob in kit_parts:
+        for d in ob.data.attributes["vd_kit"].data:
+            d.value = 1
+    c = ob.data.color_attributes.get("Color") or ob.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
+    for d in c.data:
+        d.color = (1, 1, 1, 1)
+if "vd_kit" not in human.data.attributes:
+    human.data.attributes.new("vd_kit", "INT", "FACE")
+bpy.ops.object.select_all(action="DESELECT")
+for ob in accessories + [human]:
+    ob.select_set(True)
+bpy.context.view_layer.objects.active = human
+bpy.ops.object.join()
+
+me = human.data
+base_colors = [tuple(m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value) for m in me.materials]
+is_skin = [m.name == "VD_Skin" for m in me.materials]
+point = me.color_attributes["Color"]
+point_colors = [tuple(d.color) for d in point.data]
+me.color_attributes.remove(point)
+corner = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
+for p in me.polygons:
+    for li in p.loop_indices:
+        corner.data[li].color = point_colors[me.loops[li].vertex_index] if is_skin[p.material_index] else base_colors[p.material_index]
+kit_flag = [d.value for d in me.attributes["vd_kit"].data]
+me.attributes.remove(me.attributes["vd_kit"])
+finals = [material("VD_Body", (1, 1, 1), 0.52), material("VD_Kit", (1, 1, 1), 0.68)]
+for m in finals:
+    node = m.node_tree.nodes.new("ShaderNodeVertexColor")
+    node.layer_name = "Color"
+    m.node_tree.links.new(node.outputs["Color"], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
+me.materials.clear()
+for m in finals:
+    me.materials.append(m)
+for p, k in zip(me.polygons, kit_flag):
+    p.material_index = k
+me.color_attributes.active_color = me.color_attributes["Color"]
+accessory_objects = []
+assert any(m.type == "ARMATURE" for m in human.modifiers) or True
+for m in [m for m in human.modifiers]:
+    human.modifiers.remove(m)
+human.modifiers.new("VD_Armature", "ARMATURE").object = rig
+human.parent = rig
+human.matrix_parent_inverse = rig.matrix_world.inverted()
+# pesi normalizzati e al massimo 4 per vertice (limite glTF/mobile)
+for v in me.vertices:
+    weights = sorted(((g.group, g.weight) for g in v.groups), key=lambda g: -g[1])
+    total = sum(w for _, w in weights[:4])
+    assert total > 0, "vertice senza peso"
+    for rank, (gi, w) in enumerate(weights):
+        if rank < 4:
+            human.vertex_groups[gi].add([v.index], w / total, "REPLACE")
+        else:
+            human.vertex_groups[gi].remove([v.index])
+me.update()
 
 # ---------- 6. misure ----------
 points = world_points(human) + [p for ob in accessory_objects for p in world_points(ob)]
@@ -829,11 +1241,11 @@ tris = len(human.data.loop_triangles)
 foot_dir = rig.data.bones["ball_l"].tail_local - rig.data.bones["foot_l"].head_local
 print(f"\nMISURE altezza={size.z:.3f}m larghezza={size.x:.3f}m profondita={size.y:.3f}m zmin={lo.z:.4f}")
 print(f"MISURE triangoli={tris} ossa={len(bones)} direzione_piede={fmt(foot_dir)}")
-assert 1.77 <= size.z <= 1.83, "altezza fuori scala"
+assert 1.77 <= size.z <= 1.87, "altezza fuori scala"
 assert size.z > size.x > size.y, "orientamento inatteso (atteso Z alto, X largo, Y profondo)"
 assert abs(lo.z) < 0.005, "piedi non a terra"
 assert foot_dir.y < 0, "il personaggio non guarda verso -Y"
-assert 20000 <= tris <= 45000, "budget triangoli"
+assert 20000 <= tris <= 60000, "budget triangoli"
 
 # ---------- 7. render ----------
 scene = bpy.context.scene

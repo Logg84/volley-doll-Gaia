@@ -1,13 +1,29 @@
-# Quality pass v2 — first mesh iteration
+# Campione v2 — stato al 13/12/2026 (candidato, NON approvato)
 
-- Base body is now rendered as skin; jersey and shorts are independent garment meshes rather than painted regions of the body.
-- Shorts use a separate darker fabric material to improve garment separation.
-- Hair gains a continuous rear volume behind the scalp cap.
-- Volleyball shoes now have a reduced upper, separate sole and three visible lace bars.
-- This is an experimental pass. The generated render must be visually checked before further changes; the model is not approved.
+## File
+- Generatore: `character-studio/blender/build_mpfb_candidate.py` (MPFB2 `0bf1118`, Blender 4.2.0)
+- Modello: `volleydoll/public/models/hero-candidate.glb` (~2,3 MB, ~54k triangoli, 53 ossa, 1 mesh, 2 materiali)
+- Render: `character-studio/previews/hero-v2/`
+- Prova in gioco: aprire il gioco con `?hero=candidate`. Senza parametro resta il modello attuale.
 
-- Second geometry pass: fit jersey and shorts shells to the body's asymmetric local Y depth; use full circumferential leg shells for shorts; enlarge rear hair volume; reduce shoe and sole dimensions.
+## Rifatto
+- Capelli: calotta sull'attaccatura reale, coda alta a ciocche, frangia laterale, ciocche al viso, elastico.
+- Maglia e pantaloncini dalla superficie del corpo, profili azzurri e corallo, numero 7.
+- Ginocchiere, calze, scarpe modellate sul piede (suola, tomaia, lacci).
+- Viso: sopracciglia e ciglia senza buchi, labbra meno gonfie, occhi leggermente più grandi.
+- `heroModel.ts`: retargeting nello spazio del modello, salti/piegamenti, statura uguale alla bambola.
 
-- Third geometry pass: clothing now duplicates the actual MPFB2 body surface, offsets it slightly, copies the skinning weights and adds a small Solidify thickness. This replaces rigid ellipse shells that failed to conform to the torso and hips.
+## Verifiche
+- Build del generatore con controlli (scala, orientamento, reimport GLB): OK.
+- `npm run typecheck`, `npm test`, `npm run build`: OK.
+- Caricamento in partita 2 contro 2: 4 richiesti, 4 caricati, 0 errori.
+- 10 pose del `DollAnimator` renderizzate in Chromium (`pose-di-gioco.png`): nessuna rottura evidente.
 
-- Fourth geometry pass: smooth subdivision on fitted garments; added a shaped ponytail and longer face-framing locks; raised and thickened shoe lace geometry.
+## Problemi residui
+- Nessun confronto diretto con la scheda concept: l'immagine non è nel repository.
+- Tutte le atlete sono identiche (n. 7, blu navy): colori squadra e personalizzazione ignorati.
+- Mani aperte e rigide in tutte le pose (dita e polsi non animati).
+- Coda rigida: non segue la fisica `hairSway`.
+- Volto più semplice di un anime 3D rifinito; nessuna espressione animata.
+- Prestazioni su smartphone reale non misurate (~54k triangoli per atleta, senza LOD).
+- Il modello in produzione è ancora il vecchio candidato della PR #19; con il nuovo `heroModel.ts` anche le sue pose cambiano (non verificato visivamente).
