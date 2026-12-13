@@ -606,13 +606,13 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
 
   // Ponte nasale e punta: profilo delicato, leggibile anche a distanza.
   const noseBridge = new THREE.Mesh(
-    new THREE.SphereGeometry(headR * 0.12, 12, 10),
+    new THREE.SphereGeometry(headR * 0.1, 12, 10),
     mat(cfg.skin, { flat: true }),
   );
   noseBridge.scale.set(0.62, 1.5, 0.58);
   noseBridge.position.set(0, -headR * 0.015, headR * 0.91);
   const nose = new THREE.Mesh(
-    new THREE.SphereGeometry(headR * 0.16, 12, 10),
+    new THREE.SphereGeometry(headR * 0.13, 12, 10),
     mat(cfg.skin, { flat: true }),
   );
   nose.scale.set(1.05, 0.82, 0.9);
@@ -623,7 +623,7 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   // Guance morbide e raccordo mandibola: volumi sottili, non guance sferiche.
   for (const side of [-1, 1]) {
     const cheek = new THREE.Mesh(
-      new THREE.SphereGeometry(headR * 0.26, 14, 10),
+      new THREE.SphereGeometry(headR * 0.22, 16, 12),
       mat(cfg.skin, { flat: true }),
     );
     cheek.scale.set(1.12, 0.72, 0.42);
@@ -650,13 +650,13 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   // ---- occhi ----
   const eyeY = headR * 0.12;
   const eyeX = headR * 0.38;
-  const eyeZ = headR * 0.86;
+  const eyeZ = headR * 0.92;
   const eyeScaleY = cfg.face.eyes === "mandorla" ? 0.62 : 1;
-  const eyeR = headR * (cfg.face.eyes === "luminosi" ? 0.24 : 0.2);
+  const eyeR = headR * (cfg.face.eyes === "luminosi" ? 0.25 : 0.22);
   for (const s of [-1, 1]) {
     const eye = new THREE.Group();
     eye.position.set(s * eyeX, eyeY, eyeZ);
-    eye.scale.set(1, eyeScaleY, 0.45);
+    eye.scale.set(1, eyeScaleY, 0.62);
 
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 12, 9), mat("#ffffff"));
     const iris = new THREE.Mesh(
@@ -777,7 +777,7 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   const mouthY = -headR * 0.42;
   const mouthZ = headR * 0.9;
   const lowerLip = new THREE.Mesh(
-    new THREE.SphereGeometry(headR * 0.105, 12, 8),
+    new THREE.SphereGeometry(headR * 0.085, 12, 8),
     mat("#c8797a", { rough: 0.72 }),
   );
   lowerLip.scale.set(1.55, 0.34, 0.28);
