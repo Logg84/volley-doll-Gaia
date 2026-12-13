@@ -98,7 +98,38 @@ const V2 = (r: number, y: number) => new THREE.Vector2(r, y);
 // alle inserzioni muscolari e rastremazione progressiva verso gomiti/ginocchia.
 function taperedLimbGeometry(length: number, radius: number, profile: readonly [number, number][]): THREE.LatheGeometry {
   const points = profile.map(([along, width]) => V2(radius * width, (along - 0.5) * length));
-  return new THREE.LatheGeometry(points, 24);
+  return new THREE.LatheGeometry(points, 28);
+}
+
+// Sezione ellittica a profondità controllata: il busto ha torace e bacino
+// più profondi della vita, invece della sezione circolare di un semplice tubo.
+function shapedTorsoGeometry(profile: THREE.Vector2[], radialSegments = 48): THREE.BufferGeometry {
+  const minY = profile[0].y;
+  const maxY = profile[profile.length - 1].y;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let ring = 0; ring < profile.length; ring++) {
+    const point = profile[ring];
+    const t = (point.y - minY) / Math.max(0.0001, maxY - minY);
+    const depth = t < 0.28 ? 0.78 : t < 0.58 ? 0.72 : t < 0.88 ? 0.84 : 0.76;
+    for (let i = 0; i <= radialSegments; i++) {
+      const angle = (i / radialSegments) * Math.PI * 2;
+      positions.push(Math.cos(angle) * point.x, point.y, Math.sin(angle) * point.x * depth);
+      uvs.push(i / radialSegments, t);
+      if (ring < profile.length - 1 && i < radialSegments) {
+        const a = ring * (radialSegments + 1) + i;
+        const b = a + radialSegments + 1;
+        indices.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Group; top: number; bottom: number; shoulderW: number } {
@@ -122,7 +153,7 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
     V2(shoulderR * 0.55, L + 0.015),
     V2(0.05, L + 0.03),
   ];
-  const geo = new THREE.LatheGeometry(pts, 40);
+  const geo = shapedTorsoGeometry(pts, 48);
   const torsoMesh = new THREE.Mesh(geo, mat(cfg.outfit.jersey, { flat: true }));
   torsoMesh.castShadow = true;
 
@@ -280,10 +311,11 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
 
   // spallina: copre l'articolazione con il busto
   const deltoid = new THREE.Mesh(
-    new THREE.SphereGeometry(upperR * 1.7, 14, 10),
+    new THREE.SphereGeometry(upperR * 1.38, 18, 12),
     mat(cfg.outfit.jersey, { flat: true }),
   );
-  deltoid.position.y = -upperR * 0.25;
+  deltoid.scale.set(1.12, 0.82, 0.96);
+  deltoid.position.y = -upperR * 0.2;
   deltoid.castShadow = true;
   g.add(deltoid);
 
@@ -296,7 +328,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
 
   // manica
   const sleeve = new THREE.Mesh(
-    new THREE.CylinderGeometry(upperR * 1.5, upperR * 1.2, upper * 0.58, 14, 1, true),
+    taperedLimbGeometry(upper * 0.58, upperR * 1.28, [[0, 0.88], [0.18, 1.02], [0.58, 1.08], [0.86, 0.98], [1, 0.84]]),
     mat(cfg.outfit.jersey, { flat: true }),
   );
   sleeve.position.y = -upper * 0.26;
@@ -315,6 +347,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
     new THREE.SphereGeometry(upperR * 1.04, 12, 9),
     mat(cfg.skin, { flat: true }),
   );
+  elbowBall.scale.set(0.9, 0.76, 0.9);
   elbowBall.castShadow = true;
   elbow.add(elbowBall);
 
@@ -423,9 +456,10 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
 
   // sfera del ginocchio: copre il varco quando la gamba si piega
   const kneeBall = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 1.02, 12, 9),
+    new THREE.SphereGeometry(r * 0.9, 16, 12),
     mat(cfg.skin, { flat: true }),
   );
+  kneeBall.scale.set(0.98, 0.78, 0.96);
   kneeBall.castShadow = true;
   knee.add(kneeBall);
 
@@ -454,21 +488,21 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
   // scarpa arrotondata stile sneaker: corpo a capsula con punta morbida,
   // suola in rilievo — niente più parallelepipedo + sfera
   const foot = new THREE.Mesh(
-    new THREE.CapsuleGeometry(r * 0.74, r * 1.5, 5, 14),
+    new THREE.CapsuleGeometry(r * 0.78, r * 2.45, 6, 18),
     mat(cfg.outfit.shoes, { flat: true }),
   );
   // la capsula è sdraiata in avanti: ruotata, poi schiacciata in altezza (asse z locale)
   foot.rotation.x = Math.PI / 2;
-  foot.scale.set(1.06, 1, 0.8);
+  foot.scale.set(1.08, 1, 0.86);
   foot.position.set(0, -shin + 0.038, r * 0.9);
   foot.castShadow = true;
   // suola bianca spessa, stile sneaker
   const sole = new THREE.Mesh(
-    new THREE.CapsuleGeometry(r * 0.82, r * 1.6, 5, 14),
+    new THREE.CapsuleGeometry(r * 0.86, r * 2.55, 6, 18),
     mat("#e8e8e8", { flat: true }),
   );
   sole.rotation.x = Math.PI / 2;
-  sole.scale.set(1.14, 1.02, 0.8);
+  sole.scale.set(1.16, 1.02, 0.86);
   sole.position.set(0, -shin + 0.02, r * 0.95);
   sole.castShadow = true;
   // banda laterale della scarpa in tinta maglia
@@ -477,8 +511,17 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
     mat(cfg.outfit.jerseyAccent, { flat: true }),
   );
   shoeStripe.position.set(side * r * 0.8, -shin + 0.035, r * 1.15);
+  const laces: THREE.Mesh[] = [];
+  for (let i = 0; i < 3; i++) {
+    const lace = new THREE.Mesh(
+      new THREE.BoxGeometry(r * 0.82, 0.006, r * 0.18),
+      mat("#f7f4ef", { rough: 0.82 }),
+    );
+    lace.position.set(0, -shin + 0.078, r * (0.58 + i * 0.28));
+    laces.push(lace);
+  }
 
-  knee.add(shinMesh, foot, sole, shoeStripe);
+  knee.add(shinMesh, foot, sole, shoeStripe, ...laces);
 
   // calzettoni
   if (cfg.outfit.socks !== "assenti") {
