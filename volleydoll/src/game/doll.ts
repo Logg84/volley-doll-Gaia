@@ -225,18 +225,6 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
     g.add(side);
   }
 
-  // spalle fisse della maglia: coprono l'attacco delle braccia in ogni posa
-  for (const s of [-1, 1]) {
-    const pad = new THREE.Mesh(
-      new THREE.SphereGeometry(shoulderR * 0.42, 18, 12),
-      mat(cfg.outfit.jersey, { flat: true }),
-    );
-    pad.scale.set(1.22, 0.58, 0.98);
-    pad.position.set(s * (shoulderR - 0.01), 0.91 * L, 0);
-    pad.castShadow = true;
-    g.add(pad);
-  }
-
   // motivo maglia
   if (cfg.outfit.pattern === "fascia") {
     const band = new THREE.Mesh(
@@ -308,16 +296,6 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
 
   const g = new THREE.Group(); // perno spalla
   g.position.set(shoulderX * side, shoulderY, 0);
-
-  // spallina: copre l'articolazione con il busto
-  const deltoid = new THREE.Mesh(
-    new THREE.SphereGeometry(upperR * 1.18, 18, 12),
-    mat(cfg.outfit.jersey, { flat: true }),
-  );
-  deltoid.scale.set(1.18, 0.72, 0.96);
-  deltoid.position.y = -upperR * 0.2;
-  deltoid.castShadow = true;
-  g.add(deltoid);
 
   const upperMesh = new THREE.Mesh(
     taperedLimbGeometry(upper, upperR, [[0, 0.68], [0.12, 0.86], [0.34, 1.02], [0.62, 1.08], [0.86, 0.9], [1, 0.72]]),
@@ -606,13 +584,13 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
 
   // Ponte nasale e punta: profilo delicato, leggibile anche a distanza.
   const noseBridge = new THREE.Mesh(
-    new THREE.SphereGeometry(headR * 0.1, 12, 10),
+    new THREE.SphereGeometry(headR * 0.085, 12, 10),
     mat(cfg.skin, { rough: 0.76 }),
   );
   noseBridge.scale.set(0.62, 1.5, 0.58);
   noseBridge.position.set(0, -headR * 0.015, headR * 0.91);
   const nose = new THREE.Mesh(
-    new THREE.SphereGeometry(headR * 0.13, 12, 10),
+    new THREE.SphereGeometry(headR * 0.11, 12, 10),
     mat(cfg.skin, { rough: 0.76 }),
   );
   nose.scale.set(1.05, 0.82, 0.9);
@@ -623,7 +601,7 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   // Guance morbide e raccordo mandibola: volumi sottili, non guance sferiche.
   for (const side of [-1, 1]) {
     const cheek = new THREE.Mesh(
-      new THREE.SphereGeometry(headR * 0.22, 16, 12),
+      new THREE.SphereGeometry(headR * 0.18, 16, 12),
       mat(cfg.skin, { rough: 0.76 }),
     );
     cheek.scale.set(1.12, 0.72, 0.42);
@@ -650,13 +628,13 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   // ---- occhi ----
   const eyeY = headR * 0.12;
   const eyeX = headR * 0.38;
-  const eyeZ = headR * 0.92;
+  const eyeZ = headR * 0.88;
   const eyeScaleY = cfg.face.eyes === "mandorla" ? 0.62 : 1;
-  const eyeR = headR * (cfg.face.eyes === "luminosi" ? 0.25 : 0.22);
+  const eyeR = headR * (cfg.face.eyes === "luminosi" ? 0.23 : 0.2);
   for (const s of [-1, 1]) {
     const eye = new THREE.Group();
     eye.position.set(s * eyeX, eyeY, eyeZ);
-    eye.scale.set(1, eyeScaleY, 0.62);
+    eye.scale.set(1, eyeScaleY, 0.52);
 
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 12, 9), mat("#ffffff"));
     const iris = new THREE.Mesh(
