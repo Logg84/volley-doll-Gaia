@@ -84,6 +84,21 @@ try {
   if (!canvasBox || canvasBox.width < 300 || canvasBox.height < 500) {
     throw new Error(`Canvas mobile non correttamente dimensionato: ${JSON.stringify(canvasBox)}`);
   }
+
+  // Verifica che il build di prova mobile esponga tutti i controlli touch
+  // e non monti il controller fotocamera.
+  const touchUi = mobile.locator(".touch-ui");
+  await touchUi.waitFor({ state: "visible", timeout: 10_000 });
+  for (const action of ["SALTO", "SCHIACCIATA", "PALLEGGIO", "BAGHER", "SCIVOLATA"]) {
+    await mobile.getByRole("button", { name: action, exact: true }).waitFor({ state: "visible" });
+  }
+  if (await mobile.getByRole("button", { name: "CAM", exact: true }).count()) {
+    throw new Error("Il pulsante CAM non deve essere presente nella prova mobile senza fotocamera");
+  }
+  if (await mobile.locator("video").count()) {
+    throw new Error("La modalità senza fotocamera non deve montare un elemento video");
+  }
+
   await mobile.screenshot({ path: `${out}/06-mobile-match.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
   await mobile.close();
 
