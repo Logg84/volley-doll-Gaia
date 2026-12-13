@@ -70,3 +70,12 @@ Le PR sono draft e non sono state unite a `main`. Alcune sono in sequenza: verif
 ## Registro aggiornamenti
 
 - **2026-12-13:** consolidati stato delle PR #1–#6, decisioni su camera ibrida, risultati CI, problemi aperti e piano di lavoro.
+
+## Aggiornamento operativo — 13/12/2026, passaggio grafica personaggi
+
+- Priorità corrente: personaggi prima (volti, capelli, divise, animazioni), poi completamento grafica arena e audit gameplay, camera ibrida e multiplayer.
+- PR #4 aggiornata sul branch `feat/character-visual-polish`: aggiunto contorno limbare all'iride, maggiore dettaglio geometrico di iride/pupilla e riuso dei materiali condivisi.
+- Commit del codice: `2b637d915199e68662e69365967408c37453ca56`.
+- TypeScript, test automatici e build produzione superati sul commit; smoke browser desktop/mobile ancora in corso al momento dell'aggiornamento.
+- Dettagli tecnici registrati in `docs/VISUAL-POLISH-2026-12-13.md`.
+- Non è stata eseguita una verifica su dispositivo fisico; nessun merge su `main`.
