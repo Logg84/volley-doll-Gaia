@@ -53,3 +53,11 @@ L'obiettivo di questa iterazione è intervenire sulla silhouette completa, non s
 - La pulizia libera geometrie e risorse locali (incluso l'eventuale volto fotografico) senza distruggere materiali condivisi dalla cache.
 - Questo evita accumulo di risorse WebGL durante la personalizzazione ripetuta dell'avatar.
 - Verifica automatica richiesta: typecheck, test e build; controllo visivo della preview ancora da effettuare.
+
+
+## Aggiornamento lifecycle anteprima — 13/12/2026
+
+- La chiusura dell'anteprima ora rimuove e smonta il rig con `disposeDoll`, che libera le geometrie della bambola e le risorse non condivise.
+- Le risorse locali del pavimento (geometria e materiale) vengono liberate esplicitamente; evitata la seconda dispose generica di tutte le geometrie della scena.
+- Svuotate le render list del renderer prima del dispose.
+- Verifica automatica richiesta: typecheck, test, build e smoke browser. Non equivale a prova su smartphone fisico.
