@@ -321,7 +321,22 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   thumb.rotation.z = side * 0.55;
   thumb.position.set(-side * upperR * 0.62, -upperR * 0.28, upperR * 0.34);
   thumb.castShadow = true;
-  hand.add(palm, thumb);
+  // Quattro dita separate, corte e leggermente sfalsate: la mano non è più
+  // una semplice muffola e resta economica da animare come un unico gruppo.
+  const fingers: THREE.Mesh[] = [];
+  for (let i = 0; i < 4; i++) {
+    const spread = (i - 1.5) * upperR * 0.34;
+    const fingerLength = upperR * (0.72 - Math.abs(i - 1.5) * 0.08);
+    const finger = new THREE.Mesh(
+      new THREE.CapsuleGeometry(upperR * 0.145, fingerLength, 4, 8),
+      mat(cfg.skin, { flat: true }),
+    );
+    finger.position.set(spread, -upperR * (1.08 + (i === 1 || i === 2 ? 0.06 : 0)), upperR * 0.36);
+    finger.rotation.z = (i - 1.5) * 0.035;
+    finger.castShadow = true;
+    fingers.push(finger);
+  }
+  hand.add(palm, thumb, ...fingers);
 
   // sfera del polso: raccordo avambraccio-mano
   const wristBall = new THREE.Mesh(
