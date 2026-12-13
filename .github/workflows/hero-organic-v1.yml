@@ -29,6 +29,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          persist-credentials: false
           ref: ${{ github.event.pull_request.head.ref || inputs.target_branch || github.ref }}
       - name: Install Blender 4.2.0
         run: |
@@ -75,3 +76,30 @@ jobs:
           path: character-studio/output_mpfb/
           if-no-files-found: warn
           retention-days: 14
+
+  # Unico job con permesso di scrittura: salva soltanto le anteprime PNG nel branch.
+  publish-previews:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: feat/hero-character-organic-v1
+      - uses: actions/download-artifact@v4
+        with:
+          name: mpfb-organic-candidate
+          path: /tmp/candidate
+      - name: Commit delle anteprime
+        run: |
+          mkdir -p character-studio/previews
+          cp /tmp/candidate/*.png character-studio/previews/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add character-studio/previews/*.png
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Anteprime del candidato (run ${{ github.run_number }})"
+          git pull -q --rebase
+          git push -q
