@@ -17,9 +17,10 @@ export interface FaceBox {
   h: number;
 }
 
-// ---- import dinamico bypassando il bundler (webpack/turbopack non toccano stringhe runtime) ----
-const dynImport: (u: string) => Promise<unknown> =
-  new Function("u", "return import(u)") as (u: string) => Promise<unknown>;
+// ---- import dinamico nativo da CDN ----
+// webpackIgnore evita che il bundler tenti di risolvere l'URL runtime.
+// A differenza di new Function, l'import nativo non richiede unsafe-eval nella CSP.
+const dynImport = (u: string): Promise<unknown> => import(/* webpackIgnore: true */ u);
 
 const MP_ENTRIES: { base: string; version: string }[] = [
   { base: "https://cdn.jsdelivr.net/npm", version: "0.10.14" },
