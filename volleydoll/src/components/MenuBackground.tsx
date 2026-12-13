@@ -2,7 +2,7 @@
 // ============ Sfondo 3D del menu: la bambola dell'utente in vetrina ============
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { buildDoll } from "@/game/doll";
+import { buildDoll, disposeDoll } from "@/game/doll";
 import { useGame } from "@/store";
 
 export default function MenuBackground() {
@@ -107,14 +107,24 @@ export default function MenuBackground() {
     return () => {
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", resize);
+      if (rigRef.current) {
+        stageRef.current?.remove(rigRef.current.root);
+        disposeDoll(rigRef.current);
+        rigRef.current = null;
+      }
+      // Il palco possiede solo queste risorse locali; il rig è già stato
+      // smontato con disposeDoll e non viene liberato due volte.
+      stageRef.current?.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.geometry.dispose();
+        const materials = Array.isArray(o.material) ? o.material : [o.material];
+        materials.forEach((material) => material.dispose());
+      });
+      renderer.renderLists.dispose();
       renderer.dispose();
       if (renderer.domElement.parentElement === mount) mount.removeChild(renderer.domElement);
-      scene.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
       rendererRef.current = null;
       sceneRef.current = null;
-      rigRef.current = null;
       stageRef.current = null;
     };
   }, []);
@@ -127,9 +137,8 @@ export default function MenuBackground() {
     if (!parent) return;
     if (rigRef.current) {
       parent.remove(rigRef.current.root);
-      rigRef.current.root.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
+      disposeDoll(rigRef.current);
+      rigRef.current = null;
     }
     const rig = buildDoll(dollCfg);
     rig.root.position.set(0, 0, 0);
