@@ -5,3 +5,5 @@
 - Hair gains a continuous rear volume behind the scalp cap.
 - Volleyball shoes now have a reduced upper, separate sole and three visible lace bars.
 - This is an experimental pass. The generated render must be visually checked before further changes; the model is not approved.
+
+- Second geometry pass: fit jersey and shorts shells to the body's asymmetric local Y depth; use full circumferential leg shells for shorts; enlarge rear hair volume; reduce shoe and sole dimensions.
