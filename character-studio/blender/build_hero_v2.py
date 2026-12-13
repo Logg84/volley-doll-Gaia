@@ -211,7 +211,7 @@ for ob in list(bpy.context.scene.objects):
     if ob.name.startswith(deform_prefix):
         ob.parent=rig
         # simple stable nearest region weights: assign by height and lateral side
-        groups={b.name:ob.vertex_groups.new(name=b.name) for b in bones}
+        groups={b[0]:ob.vertex_groups.new(name=b[0]) for b in bones}
         for v in ob.data.vertices:
             z=v.co.z+ob.location.z
             x=v.co.x+ob.location.x
