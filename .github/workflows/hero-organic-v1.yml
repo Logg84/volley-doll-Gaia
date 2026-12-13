@@ -1,3 +1,4 @@
+# The MPFB source path is passed explicitly to the Blender build step.
 name: Build MPFB organic candidate
 
 on:
