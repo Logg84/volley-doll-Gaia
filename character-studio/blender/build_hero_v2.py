@@ -234,6 +234,9 @@ def aim(obj, point): obj.rotation_euler=(Vector(point)-obj.location).to_track_qu
 bpy.ops.object.camera_add(location=(4,-8,2.2)); cam=bpy.context.object; cam.name="ReviewCamera"; aim(cam,(0,0,1.38)); cam.data.type="ORTHO"; cam.data.ortho_scale=3.25
 scene=bpy.context.scene; scene.camera=cam
 scene.render.engine="CYCLES"; scene.cycles.samples=24
+# Ubuntu repository Blender may be built without OpenImageDenoiser (OIDN).
+# Disable denoising explicitly so headless CI renders remain portable.
+scene.cycles.use_denoising=False
 scene.render.resolution_x=1400; scene.render.resolution_y=1400; scene.render.resolution_percentage=100
 scene.world.color=(.12,.12,.12)
 for loc,power,size in [((4,-4,6),900,4),((-4,-2,3),650,3),((0,4,5),1100,3)]:
