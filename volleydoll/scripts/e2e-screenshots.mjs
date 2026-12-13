@@ -75,7 +75,7 @@ try {
     if (message.type() === "error") errors.push(`mobile: ${message.text()}`);
   });
   await mobile.goto(baseURL, { waitUntil: "networkidle", timeout: 60_000 });
-  await mobile.screenshot({ path: `${out}/05-mobile-home.png`, fullPage: true });
+  await mobile.screenshot({ path: `${out}/05-mobile-home.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
   await mobile.getByRole("button", { name: /Partita singola/ }).click();
   await mobile.getByRole("button", { name: /Inizia la partita/ }).click();
   const mobileCanvas = mobile.locator("canvas.game-canvas");
@@ -84,7 +84,7 @@ try {
   if (!canvasBox || canvasBox.width < 300 || canvasBox.height < 500) {
     throw new Error(`Canvas mobile non correttamente dimensionato: ${JSON.stringify(canvasBox)}`);
   }
-  await mobile.screenshot({ path: `${out}/06-mobile-match.png`, fullPage: true });
+  await mobile.screenshot({ path: `${out}/06-mobile-match.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
   await mobile.close();
 
   if (errors.length) {
