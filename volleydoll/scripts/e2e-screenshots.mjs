@@ -133,7 +133,7 @@ try {
       user: player.user,
       position: player.pos,
     })),
-    screenshots: [`${out}/01-home.png`, `${out}/02-character-bc-front.png`, `${out}/03-character-bc-three-quarter.png`, `${out}/04-character-bc-back.png`, `${out}/05-match-2v2-start.png`, `${out}/06-match-2v2.png`, `${out}/07-match-2v2-viewport.png`, `${out}/08-mobile-home.png`, `${out}/09-mobile-match.png`],
+    screenshots: [`${out}/01-home.png`, `${out}/02-character-bc-front.png`, `${out}/03-character-bc-three-quarter.png`, `${out}/04-character-bc-back.png`, `${out}/05-character-bc-face-detail.png`, `${out}/06-character-bc-hair-detail.png`, `${out}/07-match-2v2-start.png`, `${out}/08-match-2v2.png`, `${out}/09-match-2v2-viewport.png`, `${out}/10-mobile-home.png`, `${out}/11-mobile-match.png`],
   }, null, 2));
 } catch (error) {
   await page.screenshot({ path: `${out}/99-failure.png`, fullPage: true }).catch(() => {});
