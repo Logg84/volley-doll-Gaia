@@ -98,15 +98,46 @@ const V2 = (r: number, y: number) => new THREE.Vector2(r, y);
 // alle inserzioni muscolari e rastremazione progressiva verso gomiti/ginocchia.
 function taperedLimbGeometry(length: number, radius: number, profile: readonly [number, number][]): THREE.LatheGeometry {
   const points = profile.map(([along, width]) => V2(radius * width, (along - 0.5) * length));
-  return new THREE.LatheGeometry(points, 18);
+  return new THREE.LatheGeometry(points, 28);
+}
+
+// Sezione ellittica a profondità controllata: il busto ha torace e bacino
+// più profondi della vita, invece della sezione circolare di un semplice tubo.
+function shapedTorsoGeometry(profile: THREE.Vector2[], radialSegments = 48): THREE.BufferGeometry {
+  const minY = profile[0].y;
+  const maxY = profile[profile.length - 1].y;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  const indices: number[] = [];
+  for (let ring = 0; ring < profile.length; ring++) {
+    const point = profile[ring];
+    const t = (point.y - minY) / Math.max(0.0001, maxY - minY);
+    const depth = t < 0.28 ? 0.78 : t < 0.58 ? 0.72 : t < 0.88 ? 0.84 : 0.76;
+    for (let i = 0; i <= radialSegments; i++) {
+      const angle = (i / radialSegments) * Math.PI * 2;
+      positions.push(Math.cos(angle) * point.x, point.y, Math.sin(angle) * point.x * depth);
+      uvs.push(i / radialSegments, t);
+      if (ring < profile.length - 1 && i < radialSegments) {
+        const a = ring * (radialSegments + 1) + i;
+        const b = a + radialSegments + 1;
+        indices.push(a, b, a + 1, b, b + 1, a + 1);
+      }
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return geometry;
 }
 
 function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Group; top: number; bottom: number; shoulderW: number } {
   const L = 0.5 * b.height; // lunghezza torso
-  const hipsR = 0.139 * b.hips;
-  const waistR = 0.098 * b.waist;
-  const chestR = 0.13 * b.chest;
-  const shoulderR = 0.16 * b.shoulders;
+  const hipsR = 0.145 * b.hips;
+  const waistR = 0.085 * b.waist;
+  const chestR = 0.145 * b.chest;
+  const shoulderR = 0.17 * b.shoulders;
   const pts = [
     V2(0.02, 0),
     V2(hipsR * 0.94, 0.02 * L),
@@ -122,7 +153,7 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
     V2(shoulderR * 0.55, L + 0.015),
     V2(0.05, L + 0.03),
   ];
-  const geo = new THREE.LatheGeometry(pts, 40);
+  const geo = shapedTorsoGeometry(pts, 48);
   const torsoMesh = new THREE.Mesh(geo, mat(cfg.outfit.jersey, { flat: true }));
   torsoMesh.castShadow = true;
 
@@ -147,6 +178,12 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   );
   collar.position.y = L + 0.016;
   collar.castShadow = true;
+  const collarPiping = new THREE.Mesh(
+    new THREE.TorusGeometry(shoulderR * 0.55, 0.008, 6, 24),
+    mat(cfg.outfit.jerseyAccent, { rough: 0.72 }),
+  );
+  collarPiping.rotation.x = Math.PI / 2;
+  collarPiping.position.y = L + 0.018;
 
   // pantaloncini: guscio sulla parte bassa
   const shortsPts = [
@@ -163,7 +200,7 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   // vita dei pantaloncini: fascia elastica che segue la curva dei fianchi
   // (leggermente svasata verso il basso, non un tubo dritto)
   const waistband = new THREE.Mesh(
-    new THREE.CylinderGeometry(waistR * 1.14, waistR * 1.26, 0.052, 18, 1, true),
+    new THREE.CylinderGeometry(waistR * 1.04, waistR * 1.1, 0.02, 20, 1, true),
     mat(cfg.outfit.jerseyAccent, { flat: true }),
   );
   waistband.position.y = 0.315 * L;
@@ -171,7 +208,7 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   const accent = cfg.outfit.jerseyAccent;
 
   const g = new THREE.Group();
-  g.add(torsoMesh, ...busts, shorts, waistband, collar);
+  g.add(torsoMesh, ...busts, shorts, waistband, collar, collarPiping);
   // torso ellittico: più profondo davanti-dietro che largo, come un corpo vero
   g.scale.z = 1.13;
 
@@ -186,18 +223,6 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
     );
     side.position.y = 0.58 * L;
     g.add(side);
-  }
-
-  // spalle fisse della maglia: coprono l'attacco delle braccia in ogni posa
-  for (const s of [-1, 1]) {
-    const pad = new THREE.Mesh(
-      new THREE.SphereGeometry(shoulderR * 0.56, 14, 10),
-      mat(cfg.outfit.jersey, { flat: true }),
-    );
-    pad.scale.set(1.18, 0.9, 1.08);
-    pad.position.set(s * (shoulderR - 0.012), 0.92 * L, 0);
-    pad.castShadow = true;
-    g.add(pad);
   }
 
   // motivo maglia
@@ -236,6 +261,16 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
     }
   }
 
+  // Cuciture sottili e pannelli sportivi sulla divisa.
+  for (const side of [-1, 1]) {
+    const seam = new THREE.Mesh(
+      new THREE.CylinderGeometry(chestR * 1.012, waistR * 1.06, L * 0.68, 20, 1, true, side > 0 ? 0.08 : Math.PI + 0.08, 0.16),
+      mat(accent, { rough: 0.78 }),
+    );
+    seam.position.set(0, 0.53 * L, 0);
+    g.add(seam);
+  }
+
   // numero petto + schiena
   const numMat = new THREE.MeshBasicMaterial({
     map: numberTexture(cfg.outfit.number, accent),
@@ -262,43 +297,41 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   const g = new THREE.Group(); // perno spalla
   g.position.set(shoulderX * side, shoulderY, 0);
 
-  // spallina: copre l'articolazione con il busto
-  const deltoid = new THREE.Mesh(
-    new THREE.SphereGeometry(upperR * 1.7, 14, 10),
-    mat(cfg.outfit.jersey, { flat: true }),
-  );
-  deltoid.position.y = -upperR * 0.25;
-  deltoid.castShadow = true;
-  g.add(deltoid);
-
   const upperMesh = new THREE.Mesh(
     taperedLimbGeometry(upper, upperR, [[0, 0.68], [0.12, 0.86], [0.34, 1.02], [0.62, 1.08], [0.86, 0.9], [1, 0.72]]),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   upperMesh.position.y = -upper / 2;
   upperMesh.castShadow = true;
 
   // manica
   const sleeve = new THREE.Mesh(
-    new THREE.CylinderGeometry(upperR * 1.5, upperR * 1.2, upper * 0.58, 14, 1, true),
+    taperedLimbGeometry(upper * 0.58, upperR * 1.28, [[0, 0.88], [0.18, 1.02], [0.58, 1.08], [0.86, 0.98], [1, 0.84]]),
     mat(cfg.outfit.jersey, { flat: true }),
   );
   sleeve.position.y = -upper * 0.26;
+  const sleeveCuff = new THREE.Mesh(
+    new THREE.TorusGeometry(upperR * 1.28, upperR * 0.12, 6, 16),
+    mat(cfg.outfit.jerseyAccent, { rough: 0.78 }),
+  );
+  sleeveCuff.rotation.x = Math.PI / 2;
+  sleeveCuff.position.y = -upper * 0.54;
 
   const elbow = new THREE.Group();
   elbow.position.y = -upper;
 
   // sfera del gomito: copre il varco quando il braccio si piega
   const elbowBall = new THREE.Mesh(
-    new THREE.SphereGeometry(upperR * 1.04, 12, 9),
-    mat(cfg.skin, { flat: true }),
+    new THREE.SphereGeometry(upperR * 0.84, 16, 12),
+    mat(cfg.skin, { rough: 0.76 }),
   );
+  elbowBall.scale.set(1.08, 0.82, 0.96);
   elbowBall.castShadow = true;
   elbow.add(elbowBall);
 
   const lowerMesh = new THREE.Mesh(
     taperedLimbGeometry(lower, upperR * 0.95, [[0, 0.64], [0.14, 0.78], [0.42, 0.92], [0.68, 0.96], [0.88, 0.78], [1, 0.58]]),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   lowerMesh.position.y = -lower / 2;
   lowerMesh.castShadow = true;
@@ -308,14 +341,14 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   hand.position.set(0, -lower + upperR * 0.02, upperR * 0.16);
   const palm = new THREE.Mesh(
     new THREE.CapsuleGeometry(upperR * 0.68, lower * 0.17, 5, 14),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   palm.scale.set(1.08, 1, 0.8); // schiacciata palmo/dorso
   palm.position.y = -upperR * 0.55;
   palm.castShadow = true;
   const thumb = new THREE.Mesh(
     new THREE.CapsuleGeometry(upperR * 0.36, upperR * 0.7, 4, 12),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   thumb.scale.z = 0.85;
   thumb.rotation.z = side * 0.55;
@@ -329,7 +362,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
     const fingerLength = upperR * (0.72 - Math.abs(i - 1.5) * 0.08);
     const finger = new THREE.Mesh(
       new THREE.CapsuleGeometry(upperR * 0.145, fingerLength, 4, 8),
-      mat(cfg.skin, { flat: true }),
+      mat(cfg.skin, { rough: 0.76 }),
     );
     finger.position.set(spread, -upperR * (1.08 + (i === 1 || i === 2 ? 0.06 : 0)), upperR * 0.36);
     finger.rotation.z = (i - 1.5) * 0.035;
@@ -340,8 +373,8 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
 
   // sfera del polso: raccordo avambraccio-mano
   const wristBall = new THREE.Mesh(
-    new THREE.SphereGeometry(upperR * 0.92, 10, 8),
-    mat(cfg.skin, { flat: true }),
+    new THREE.SphereGeometry(upperR * 0.74, 12, 10),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   wristBall.position.y = -lower * 0.96;
   wristBall.castShadow = true;
@@ -357,7 +390,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
     elbow.add(wb);
   }
 
-  g.add(upperMesh, sleeve, elbow);
+  g.add(upperMesh, sleeve, sleeveCuff, elbow);
   return { group: g, sub: elbow, len: armLen };
 }
 
@@ -372,26 +405,26 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
 
   // anca: copre l'articolazione e disegna il fianco
   const hipCap = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 1.34, 14, 10),
+    new THREE.SphereGeometry(r * 1.12, 16, 12),
     mat(cfg.outfit.shorts, { flat: true }),
   );
-  hipCap.scale.set(1.22, 0.72, 1.08);
+  hipCap.scale.set(1.12, 0.62, 0.98);
   hipCap.position.y = -r * 0.08;
   hipCap.castShadow = true;
   g.add(hipCap);
 
-  const thighMesh = new THREE.Mesh(taperedLimbGeometry(thigh, r, [[0, 0.68], [0.12, 0.9], [0.34, 1.12], [0.62, 1.08], [0.84, 0.88], [1, 0.7]]), mat(cfg.skin, { flat: true }));
+  const thighMesh = new THREE.Mesh(taperedLimbGeometry(thigh, r, [[0, 0.68], [0.12, 0.9], [0.34, 1.12], [0.62, 1.08], [0.84, 0.88], [1, 0.7]]), mat(cfg.skin, { rough: 0.76 }));
   thighMesh.position.y = -thigh / 2;
   thighMesh.castShadow = true;
 
   // gamba pantaloncini + orlo in tinta
   const shortLeg = new THREE.Mesh(
-    new THREE.CylinderGeometry(r * 1.28, r * 1.16, thigh * 0.66, 14, 1, true),
+    taperedLimbGeometry(thigh * 0.66, r * 1.2, [[0, 0.88], [0.18, 1.02], [0.7, 1.04], [1, 0.9]]),
     mat(cfg.outfit.shorts, { flat: true }),
   );
   shortLeg.position.y = -thigh * 0.27;
   const legHem = new THREE.Mesh(
-    new THREE.CylinderGeometry(r * 1.21, r * 1.21, 0.022, 14, 1, true),
+    new THREE.CylinderGeometry(r * 1.08, r * 1.08, 0.012, 16, 1, true),
     mat(cfg.outfit.jerseyAccent, { flat: true }),
   );
   legHem.position.y = -thigh * 0.6;
@@ -401,20 +434,21 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
 
   // sfera del ginocchio: copre il varco quando la gamba si piega
   const kneeBall = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 1.02, 12, 9),
-    mat(cfg.skin, { flat: true }),
+    new THREE.SphereGeometry(r * 0.76, 16, 12),
+    mat(cfg.skin, { rough: 0.76 }),
   );
+  kneeBall.scale.set(1.08, 0.82, 0.96);
   kneeBall.castShadow = true;
   knee.add(kneeBall);
 
-  const shinMesh = new THREE.Mesh(taperedLimbGeometry(shin, r * 0.95, [[0, 0.62], [0.12, 0.78], [0.34, 0.98], [0.56, 1.12], [0.78, 0.92], [1, 0.68]]), mat(cfg.skin, { flat: true }));
+  const shinMesh = new THREE.Mesh(taperedLimbGeometry(shin, r * 0.95, [[0, 0.62], [0.12, 0.78], [0.34, 0.98], [0.56, 1.12], [0.78, 0.92], [1, 0.68]]), mat(cfg.skin, { rough: 0.76 }));
   shinMesh.position.y = -shin / 2;
   shinMesh.castShadow = true;
 
   // polpaccio: il polpaccio ha volume, non è un bastone
   const calf = new THREE.Mesh(
     new THREE.SphereGeometry(r * 0.92, 12, 9),
-    mat(cfg.skin, { flat: true }),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   calf.scale.set(0.92, 1.45, 1.02);
   calf.position.set(0, -shin * 0.62, -r * 0.1);
@@ -423,8 +457,8 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
 
   // caviglia
   const ankleBall = new THREE.Mesh(
-    new THREE.SphereGeometry(r * 0.78, 10, 8),
-    mat(cfg.skin, { flat: true }),
+    new THREE.SphereGeometry(r * 0.68, 12, 10),
+    mat(cfg.skin, { rough: 0.76 }),
   );
   ankleBall.position.set(0, -shin * 0.99, r * 0.05);
   knee.add(ankleBall);
@@ -432,21 +466,21 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
   // scarpa arrotondata stile sneaker: corpo a capsula con punta morbida,
   // suola in rilievo — niente più parallelepipedo + sfera
   const foot = new THREE.Mesh(
-    new THREE.CapsuleGeometry(r * 0.74, r * 1.5, 5, 14),
+    new THREE.CapsuleGeometry(r * 0.78, r * 2.45, 6, 18),
     mat(cfg.outfit.shoes, { flat: true }),
   );
   // la capsula è sdraiata in avanti: ruotata, poi schiacciata in altezza (asse z locale)
   foot.rotation.x = Math.PI / 2;
-  foot.scale.set(1.06, 1, 0.8);
+  foot.scale.set(1.08, 1, 0.86);
   foot.position.set(0, -shin + 0.038, r * 0.9);
   foot.castShadow = true;
   // suola bianca spessa, stile sneaker
   const sole = new THREE.Mesh(
-    new THREE.CapsuleGeometry(r * 0.82, r * 1.6, 5, 14),
+    new THREE.CapsuleGeometry(r * 0.86, r * 2.55, 6, 18),
     mat("#e8e8e8", { flat: true }),
   );
   sole.rotation.x = Math.PI / 2;
-  sole.scale.set(1.14, 1.02, 0.8);
+  sole.scale.set(1.16, 1.02, 0.86);
   sole.position.set(0, -shin + 0.02, r * 0.95);
   sole.castShadow = true;
   // banda laterale della scarpa in tinta maglia
@@ -455,8 +489,17 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
     mat(cfg.outfit.jerseyAccent, { flat: true }),
   );
   shoeStripe.position.set(side * r * 0.8, -shin + 0.035, r * 1.15);
+  const laces: THREE.Mesh[] = [];
+  for (let i = 0; i < 3; i++) {
+    const lace = new THREE.Mesh(
+      new THREE.BoxGeometry(r * 0.82, 0.006, r * 0.18),
+      mat("#f7f4ef", { rough: 0.82 }),
+    );
+    lace.position.set(0, -shin + 0.078, r * (0.58 + i * 0.28));
+    laces.push(lace);
+  }
 
-  knee.add(shinMesh, foot, sole, shoeStripe);
+  knee.add(shinMesh, foot, sole, shoeStripe, ...laces);
 
   // calzettoni
   if (cfg.outfit.socks !== "assenti") {
@@ -489,14 +532,16 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   const parts: THREE.Object3D[] = [];
   pivot.position.y = neckBaseY;
 
-  const headR = 0.132 * cfg.body.head;
+  const headR = 0.145 * cfg.body.head;
   const neckLen = headR * 0.92;
   const faceY = neckLen + headR * 0.9;
 
   // ---- collo ----
   const neck = new THREE.Mesh(
-    new THREE.CylinderGeometry(headR * 0.32, headR * 0.48, neckLen + 0.06, 16),
-    mat(cfg.skin, { flat: true }),
+    taperedLimbGeometry(neckLen + 0.08, headR * 0.42, [
+      [0, 1.08], [0.18, 1.0], [0.52, 0.84], [0.84, 0.78], [1, 0.84],
+    ]),
+    mat(cfg.skin, { rough: 0.78 }),
   );
   neck.position.y = neckLen / 2 - 0.01;
   neck.castShadow = true;
@@ -507,46 +552,91 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   g.position.y = faceY;
   pivot.add(g);
 
-  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(headR, 24, 16), mat(cfg.skin, { flat: true }));
+  // Cranio con mandibola più stretta e zigomi leggermente più pieni.
+  // La sfera mantiene UV e compatibilità con il foto-volto, ma la silhouette
+  // viene modellata sui vertici per evitare l'effetto "testa a pallina".
+  const headGeometry = new THREE.SphereGeometry(headR, 32, 24);
+  const headPositions = headGeometry.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < headPositions.count; i++) {
+    const x = headPositions.getX(i);
+    const y = headPositions.getY(i);
+    const z = headPositions.getZ(i);
+    const ny = y / headR;
+    const jawT = Math.max(0, Math.min(1, (ny + 1) / 0.82));
+    const foreheadT = Math.max(0, Math.min(1, (ny - 0.52) / 0.48));
+    const width = (0.78 + jawT * 0.22) * (1 - foreheadT * 0.035);
+    const depth = 0.96 + jawT * 0.04;
+    headPositions.setXYZ(i, x * width, y, z * depth);
+  }
+  headGeometry.computeVertexNormals();
+  const headMesh = new THREE.Mesh(headGeometry, mat(cfg.skin, { rough: 0.76 }));
   headMesh.scale.set(0.97, 1.05, 0.97);
   headMesh.castShadow = true;
   g.add(headMesh);
 
   // mento e mascella: la testa non è più una semplice palla
-  const chin = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.5, 12, 9), mat(cfg.skin, { flat: true }));
+  const chin = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.5, 12, 9), mat(cfg.skin, { rough: 0.76 }));
   chin.scale.set(0.88, 0.82, 0.95);
   chin.position.set(0, -headR * 0.6, headR * 0.48);
   chin.castShadow = true;
   g.add(chin);
   parts.push(chin);
 
-  // nasino
-  const nose = new THREE.Mesh(
-    new THREE.SphereGeometry(headR * 0.19, 10, 8),
-    mat(cfg.skin, { flat: true }),
+  // Ponte nasale e punta: profilo delicato, leggibile anche a distanza.
+  const noseBridge = new THREE.Mesh(
+    new THREE.SphereGeometry(headR * 0.085, 12, 10),
+    mat(cfg.skin, { rough: 0.76 }),
   );
-  nose.position.set(0, -headR * 0.05, headR * 1.02);
-  g.add(nose);
-  parts.push(nose);
+  noseBridge.scale.set(0.62, 1.5, 0.58);
+  noseBridge.position.set(0, -headR * 0.015, headR * 0.91);
+  const nose = new THREE.Mesh(
+    new THREE.SphereGeometry(headR * 0.11, 12, 10),
+    mat(cfg.skin, { rough: 0.76 }),
+  );
+  nose.scale.set(1.05, 0.82, 0.9);
+  nose.position.set(0, -headR * 0.14, headR * 1.02);
+  g.add(noseBridge, nose);
+  parts.push(noseBridge, nose);
 
-  // orecchie
-  for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.18, 10, 8), mat(cfg.skin, { flat: true }));
-    ear.position.set(s * headR * 0.98, 0, 0);
+  // Guance morbide e raccordo mandibola: volumi sottili, non guance sferiche.
+  for (const side of [-1, 1]) {
+    const cheek = new THREE.Mesh(
+      new THREE.SphereGeometry(headR * 0.18, 16, 12),
+      mat(cfg.skin, { rough: 0.76 }),
+    );
+    cheek.scale.set(1.12, 0.72, 0.42);
+    cheek.position.set(side * headR * 0.52, -headR * 0.2, headR * 0.78);
+    cheek.castShadow = true;
+    g.add(cheek);
+    parts.push(cheek);
+  }
+
+  // Orecchie con conca interna, sempre visibili anche con foto-volto.
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.18, 12, 10), mat(cfg.skin, { rough: 0.76 }));
+    ear.position.set(side * headR * 0.98, 0, 0);
     ear.scale.set(0.5, 1, 0.8);
-    g.add(ear);
+    const innerEar = new THREE.Mesh(
+      new THREE.SphereGeometry(headR * 0.105, 10, 8),
+      mat("#c98782", { rough: 0.92 }),
+    );
+    innerEar.position.set(side * headR * 1.015, -headR * 0.015, headR * 0.025);
+    innerEar.scale.set(0.3, 0.72, 0.5);
+    g.add(ear, innerEar);
   }
 
   // ---- occhi ----
   const eyeY = headR * 0.12;
   const eyeX = headR * 0.38;
-  const eyeZ = headR * 0.86;
+  // Gli occhi devono emergere dalla superficie del cranio: a 0.88R
+  // restavano inglobati nella sfera e risultavano invisibili in preview.
+  const eyeZ = headR * 0.91;
   const eyeScaleY = cfg.face.eyes === "mandorla" ? 0.62 : 1;
-  const eyeR = headR * (cfg.face.eyes === "luminosi" ? 0.24 : 0.2);
+  const eyeR = headR * (cfg.face.eyes === "luminosi" ? 0.21 : 0.18);
   for (const s of [-1, 1]) {
     const eye = new THREE.Group();
     eye.position.set(s * eyeX, eyeY, eyeZ);
-    eye.scale.set(1, eyeScaleY, 0.45);
+    eye.scale.set(1, eyeScaleY, 0.42);
 
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 12, 9), mat("#ffffff"));
     const iris = new THREE.Mesh(
@@ -571,7 +661,30 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
     const hi = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.18, 8, 6), mat("#ffffff"));
     hi.position.set(-eyeR * 0.24, eyeR * 0.26, eyeR * 0.8);
 
-    eye.add(sclera, iris, irisRim, pupil, hi);
+    // Palpebra superiore curva: incornicia l'occhio e lo rende meno "a pallina".
+    const lidCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-eyeR * 0.88, eyeR * 0.05, eyeR * 0.28),
+      new THREE.Vector3(-eyeR * 0.5, eyeR * 0.55, eyeR * 0.3),
+      new THREE.Vector3(0, eyeR * 0.68, eyeR * 0.31),
+      new THREE.Vector3(eyeR * 0.55, eyeR * 0.48, eyeR * 0.3),
+      new THREE.Vector3(eyeR * 0.88, eyeR * 0.04, eyeR * 0.26),
+    ]);
+    const upperLid = new THREE.Mesh(
+      new THREE.TubeGeometry(lidCurve, 14, eyeR * 0.075, 6, false),
+      mat("#5b4035", { rough: 0.82 }),
+    );
+    const lowerLidCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-eyeR * 0.84, -eyeR * 0.02, eyeR * 0.22),
+      new THREE.Vector3(-eyeR * 0.42, -eyeR * 0.38, eyeR * 0.25),
+      new THREE.Vector3(0, -eyeR * 0.46, eyeR * 0.26),
+      new THREE.Vector3(eyeR * 0.48, -eyeR * 0.34, eyeR * 0.24),
+      new THREE.Vector3(eyeR * 0.84, -eyeR * 0.01, eyeR * 0.2),
+    ]);
+    const lowerLid = new THREE.Mesh(
+      new THREE.TubeGeometry(lowerLidCurve, 12, eyeR * 0.035, 5, false),
+      mat("#9a7062", { rough: 0.9 }),
+    );
+    eye.add(sclera, iris, irisRim, pupil, hi, upperLid, lowerLid);
     if (cfg.face.eyes === "luminosi") {
       const hi2 = hi.clone();
       hi2.position.set(eyeR * 0.3, -eyeR * 0.1, eyeR * 0.82);
@@ -587,22 +700,26 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
         new THREE.BoxGeometry(eyeR * 1.7, eyeR * 0.16, eyeR * 0.3),
         mat("#2b2118"),
       );
-      lash.position.set(s * eyeX, eyeY + eyeR * eyeScaleY * 0.85, eyeZ);
+      lash.position.set(s * eyeX, eyeY + eyeR * eyeScaleY * 0.85, eyeZ + headR * 0.025);
       lash.rotation.z = s * -0.12;
       g.add(lash);
       parts.push(lash);
     }
 
-    // sopracciglia
+    // Sopracciglio scolpito con arco naturale, non un rettangolo rigido.
     const browH = cfg.face.brows === "folte" ? headR * 0.075 : headR * 0.045;
+    const browCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-eyeR * 1.08, -browH * 0.12, 0),
+      new THREE.Vector3(-eyeR * 0.55, browH * (cfg.face.brows === "arcuate" ? 0.72 : 0.38), 0),
+      new THREE.Vector3(eyeR * 0.18, browH, 0),
+      new THREE.Vector3(eyeR * 1.08, browH * 0.16, 0),
+    ]);
     const brow = new THREE.Mesh(
-      new THREE.BoxGeometry(eyeR * 2.1, browH, eyeR * 0.22),
-      mat("#4a3728"),
+      new THREE.TubeGeometry(browCurve, 12, browH * (cfg.face.brows === "folte" ? 0.48 : 0.34), 6, false),
+      mat("#4a3728", { rough: 0.9 }),
     );
-    brow.position.set(s * eyeX, eyeY + eyeR * 1.5, eyeZ * 0.96);
-    if (cfg.face.brows === "arcuate") {
-      brow.rotation.z = s * 0.28;
-    }
+    brow.position.set(s * eyeX, eyeY + eyeR * 1.48, eyeZ + headR * 0.035);
+    if (s < 0) brow.scale.x = -1;
     g.add(brow);
     parts.push(brow);
 
@@ -639,6 +756,14 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   // ---- bocca ----
   const mouthY = -headR * 0.42;
   const mouthZ = headR * 0.9;
+  const lowerLip = new THREE.Mesh(
+    new THREE.SphereGeometry(headR * 0.085, 12, 8),
+    mat("#c8797a", { rough: 0.72 }),
+  );
+  lowerLip.scale.set(1.55, 0.34, 0.28);
+  lowerLip.position.set(0, mouthY - headR * 0.055, mouthZ * 0.99);
+  g.add(lowerLip);
+  parts.push(lowerLip);
   if (cfg.face.mouth === "sorriso") {
     const smile = new THREE.Mesh(
       new THREE.TorusGeometry(headR * 0.2, headR * 0.045, 6, 14, Math.PI * 0.85),
@@ -733,18 +858,33 @@ function addHair(g: THREE.Group, style: HairStyle, color: string, headR: number)
 
   // frangia a tre ciocche: separate e spazzate ai lati
   const fringe = new THREE.Group();
-  const bumps: [number, number, number, number][] = [
-    [-0.46, -0.05, 0.85, -0.22],
-    [0, 0.07, 1.06, 0],
-    [0.46, -0.05, 0.85, 0.22],
+  const bangs: THREE.Vector3[][] = [
+    [
+      new THREE.Vector3(-0.58 * headR, 0.78 * headR, 0.62 * headR),
+      new THREE.Vector3(-0.52 * headR, 0.62 * headR, 0.82 * headR),
+      new THREE.Vector3(-0.34 * headR, 0.43 * headR, 0.9 * headR),
+      new THREE.Vector3(-0.18 * headR, 0.46 * headR, 0.91 * headR),
+    ],
+    [
+      new THREE.Vector3(-0.08 * headR, 0.9 * headR, 0.62 * headR),
+      new THREE.Vector3(0.04 * headR, 0.69 * headR, 0.86 * headR),
+      new THREE.Vector3(0.05 * headR, 0.48 * headR, 0.94 * headR),
+      new THREE.Vector3(0.02 * headR, 0.38 * headR, 0.92 * headR),
+    ],
+    [
+      new THREE.Vector3(0.58 * headR, 0.78 * headR, 0.62 * headR),
+      new THREE.Vector3(0.52 * headR, 0.62 * headR, 0.82 * headR),
+      new THREE.Vector3(0.34 * headR, 0.43 * headR, 0.9 * headR),
+      new THREE.Vector3(0.18 * headR, 0.46 * headR, 0.91 * headR),
+    ],
   ];
-  for (const [bx, dy, sc, rz] of bumps) {
-    const b = new THREE.Mesh(new THREE.SphereGeometry(headR * 0.33, 12, 9), hm);
-    b.scale.set(sc, 0.62, 0.75);
-    b.position.set(bx * headR, headR * 0.6 + dy * headR, headR * 0.72);
-    b.rotation.set(0.5, 0, rz);
-    b.castShadow = true;
-    fringe.add(b);
+  for (const points of bangs) {
+    const bang = new THREE.Mesh(
+      new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points), 14, headR * 0.09, 8, false),
+      hm,
+    );
+    bang.castShadow = true;
+    fringe.add(bang);
   }
 
   // ciocca laterale che incornicia il viso
@@ -773,6 +913,20 @@ function addHair(g: THREE.Group, style: HairStyle, color: string, headR: number)
     tip.position.set(0, -(n - 1) * r * 1.02 - r * 0.7, -((n - 1) * (n - 1)) * r * 0.06);
     tip.castShadow = true;
     grp.add(tip);
+
+    // Riflesso longitudinale continuo: rende la coda una ciocca scolpita,
+    // anziché una sequenza di sfere, mantenendo pochi poligoni.
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-r * 0.1, r * 0.12, r * 0.72),
+      new THREE.Vector3(r * 0.08, -r * 1.4, r * 0.7),
+      new THREE.Vector3(-r * 0.06, -r * 3.2, r * 0.45),
+      new THREE.Vector3(r * 0.02, -(n - 1) * r * 1.02 - r * 0.6, r * 0.12),
+    ]);
+    const tailHighlight = new THREE.Mesh(
+      new THREE.TubeGeometry(tailCurve, 18, r * 0.055, 5, false),
+      strandMat,
+    );
+    grp.add(tailHighlight);
     grp.position.set(x, y, z);
     return grp;
   };
@@ -811,7 +965,7 @@ function addHair(g: THREE.Group, style: HairStyle, color: string, headR: number)
 
   switch (style) {
     case "coda-alta": {
-      const t1 = tail(0, headR * 0.72, -headR * 0.52, 6, headR * 0.3);
+      const t1 = tail(0, headR * 0.72, -headR * 0.52, 8, headR * 0.3);
       sway.push(t1);
       g.add(
         scrunchie(0, headR * 0.88, -headR * 0.38, headR * 0.2, 0.7),
@@ -959,7 +1113,7 @@ export function buildDoll(cfg: DollConfig): DollRig {
   const hipY = legLen + 0.06;
   const torsoLen = 0.5 * b.height;
   const shoulderY = hipY + torsoLen * 0.92;
-  const shoulderW = 0.16 * b.shoulders * 2;
+  const shoulderW = 0.17 * b.shoulders * 2;
 
   const torsoWrap = buildTorso(b, cfg);
   const torso = new THREE.Group();

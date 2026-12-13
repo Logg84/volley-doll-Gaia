@@ -38,7 +38,8 @@ const MOUTHS: MouthShape[] = ["sorriso", "seria", "risata", "bocciolo"];
 const PATTERNS: JerseyPattern[] = ["tinta-unita", "fascia", "strisce", "cuoricini"];
 const SOCKS: SockStyle[] = ["assenti", "corti", "alti"];
 
-// Doll di default dell'utente (carina, rosa)
+// Doll di default dell'utente: kit pallavolistico navy, bianco e dettagli rosa
+// coerente con la reference B+C approvata.
 export function defaultDoll(name = "Luna"): DollConfig {
   return {
     name,
@@ -53,10 +54,10 @@ export function defaultDoll(name = "Luna"): DollConfig {
     },
     hair: { style: "coda-alta", color: HAIR_COLORS[4] },
     outfit: {
-      jersey: "#ff5ea8", jerseyAccent: "#ffffff", pattern: "fascia", number: 7,
-      shorts: "#ffffff", socks: "alti", socksColor: "#ff5ea8",
-      shoes: "#ffb43a", kneePads: true, kneePadsColor: "#ffffff",
-      headband: true, headbandColor: "#ff5ea8", wristbands: true,
+      jersey: "#243b68", jerseyAccent: "#f7f7f2", pattern: "tinta-unita", number: 7,
+      shorts: "#243b68", socks: "alti", socksColor: "#f7f7f2",
+      shoes: "#f7f7f2", kneePads: true, kneePadsColor: "#243b68",
+      headband: true, headbandColor: "#f26fb1", wristbands: true,
     },
   };
 }
