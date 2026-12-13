@@ -163,3 +163,5 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - Rifinito il volto anime: occhi leggermente più espressivi e sporgenti dal piano del viso, ponte nasale e guance ridotti per evitare volumi troppo caricaturali; mantenute espressioni e opzioni di personalizzazione.
 
 - Sostituita la frangia composta da tre volumi sferici con tre ciocche curve scolpite in rilievo, per una linea capelli più fluida e meno a "casco".
+
+- Uniformata la risposta dei materiali pelle a una finitura satinata più morbida (roughness 0,76), evitando l'aspetto troppo gessoso sotto le luci dell'arena.
