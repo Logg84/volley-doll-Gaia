@@ -98,7 +98,7 @@ const V2 = (r: number, y: number) => new THREE.Vector2(r, y);
 // alle inserzioni muscolari e rastremazione progressiva verso gomiti/ginocchia.
 function taperedLimbGeometry(length: number, radius: number, profile: readonly [number, number][]): THREE.LatheGeometry {
   const points = profile.map(([along, width]) => V2(radius * width, (along - 0.5) * length));
-  return new THREE.LatheGeometry(points, 18);
+  return new THREE.LatheGeometry(points, 24);
 }
 
 function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Group; top: number; bottom: number; shoulderW: number } {
@@ -517,7 +517,24 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
   g.position.y = faceY;
   pivot.add(g);
 
-  const headMesh = new THREE.Mesh(new THREE.SphereGeometry(headR, 24, 16), mat(cfg.skin, { flat: true }));
+  // Cranio con mandibola più stretta e zigomi leggermente più pieni.
+  // La sfera mantiene UV e compatibilità con il foto-volto, ma la silhouette
+  // viene modellata sui vertici per evitare l'effetto "testa a pallina".
+  const headGeometry = new THREE.SphereGeometry(headR, 32, 24);
+  const headPositions = headGeometry.attributes.position as THREE.BufferAttribute;
+  for (let i = 0; i < headPositions.count; i++) {
+    const x = headPositions.getX(i);
+    const y = headPositions.getY(i);
+    const z = headPositions.getZ(i);
+    const ny = y / headR;
+    const jawT = Math.max(0, Math.min(1, (ny + 1) / 0.82));
+    const foreheadT = Math.max(0, Math.min(1, (ny - 0.52) / 0.48));
+    const width = (0.78 + jawT * 0.22) * (1 - foreheadT * 0.035);
+    const depth = 0.96 + jawT * 0.04;
+    headPositions.setXYZ(i, x * width, y, z * depth);
+  }
+  headGeometry.computeVertexNormals();
+  const headMesh = new THREE.Mesh(headGeometry, mat(cfg.skin, { flat: true }));
   headMesh.scale.set(0.97, 1.05, 0.97);
   headMesh.castShadow = true;
   g.add(headMesh);
