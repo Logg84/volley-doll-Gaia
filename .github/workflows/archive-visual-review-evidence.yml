@@ -11,7 +11,6 @@ permissions:
 
 jobs:
   archive:
-    if: github.event.head_commit.message != 'docs: add visual review evidence'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
