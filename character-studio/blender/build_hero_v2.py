@@ -69,8 +69,8 @@ def curve(name, pts, bevel, material, cyclic=False):
 
 # Body: continuous-looking tapered anatomical torso and pelvis lofts
 torso=loft("Body | sculpted torso",[
- ((0,0,1.43),.20,.14),((0,0,1.52),.28,.17),((0,0,1.66),.34,.19),
- ((0,0,1.82),.37,.19),((0,0,1.98),.32,.16),((0,0,2.08),.23,.14),
+ ((0,0,1.43),.205,.145),((0,0,1.52),.255,.16),((0,0,1.66),.305,.18),
+ ((0,0,1.82),.345,.19),((0,0,1.98),.315,.16),((0,0,2.08),.235,.14),
  ((0,0,2.15),.13,.12)],skin,32)
 pelvis=loft("Body | pelvis",[
  ((0,0,1.16),.20,.13),((0,0,1.23),.28,.16),((0,0,1.34),.31,.16),
@@ -116,13 +116,13 @@ uv("Hair back",(0,.095,2.48),(.205,.115,.29),hair,40,28)
 for i in range(7):
     x=-.16+i*.052
     z=2.69-abs(x)*.20
-    curve("Fringe lock",[(x*.72,-.155,z),(x*.95,-.205,2.61-abs(x)*.10),(x*1.12,-.19,2.52+abs(x)*.08)],.025 if i%2 else .031,hair_hi if i%3==0 else hair)
+    curve("Fringe lock",[(x*.72,-.155,z),(x*.95,-.205,2.61-abs(x)*.10),(x*1.12,-.19,2.52+abs(x)*.08)],.016 if i%2 else .019,hair_hi if i%3==0 else hair)
 # Long side locks and ponytail
 for s in [-1,1]:
-    curve("Face framing lock",[(s*.17,-.10,2.63),(s*.20,-.13,2.48),(s*.19,-.12,2.30),(s*.15,-.08,2.19)],.035,hair)
+    curve("Face framing lock",[(s*.17,-.10,2.63),(s*.20,-.13,2.48),(s*.19,-.12,2.30),(s*.15,-.08,2.19)],.024,hair)
     curve("Side hair highlight",[(s*.18,-.13,2.58),(s*.205,-.15,2.43),(s*.18,-.14,2.28)],.009,hair_hi)
 uv("Ponytail tie",(0,.16,2.60),(.055,.055,.05),pink,24,16)
-curve("Ponytail",[(0,.16,2.60),(.04,.22,2.53),(.09,.24,2.40),(.11,.20,2.28)],.075,hair)
+curve("Ponytail",[(0,.16,2.60),(.04,.22,2.53),(.09,.24,2.40),(.11,.20,2.28)],.052,hair)
 curve("Ponytail strand",[(.025,.20,2.55),(.08,.255,2.43),(.12,.22,2.30)],.018,hair_hi)
 
 # Arms and legs: smooth lofted tapered segments, shoulders blended by overlap
@@ -186,6 +186,24 @@ for s in [-1,1]:
 for s in [-1,1]:
     curve("Knee contour",[(s*.18-.045,-.087,.82),(s*.18,-.094,.84),(s*.18+.045,-.087,.82)],.004,skin_light)
 
+# Fuse intersecting skin volumes into one continuous anatomical surface.
+# This removes the visible seams between torso, pelvis, neck, shoulders and limb segments.
+skin_prefix=("Body |","Neck","Face | head base","Chin","Nose bridge","Nose tip","Ear","Shoulder | deltoid","Upper arm","Forearm","Palm","Thigh","Knee | transition","Calf","Ankle")
+skin_parts=[o for o in bpy.context.scene.objects if o.type=="MESH" and o.name.startswith(skin_prefix)]
+bpy.ops.object.select_all(action="DESELECT")
+for o in skin_parts: o.select_set(True)
+body=bpy.context.view_layer.objects.active=skin_parts[0]
+bpy.ops.object.join()
+body.name="Organic body"
+rem=body.modifiers.new("Anatomical voxel fusion","REMESH")
+rem.mode="VOXEL"; rem.voxel_size=0.018; rem.use_smooth_shade=True
+bpy.context.view_layer.objects.active=body
+bpy.ops.object.modifier_apply(modifier=rem.name)
+sm=body.modifiers.new("Surface relaxation","SMOOTH")
+sm.factor=1.15; sm.iterations=4
+bpy.ops.object.modifier_apply(modifier=sm.name)
+for p in body.data.polygons: p.use_smooth=True
+
 # Rig: full humanoid skeleton with fingers; geometry gets conservative nearest-bone weights
 arm_data=bpy.data.armatures.new("HeroRig")
 rig=bpy.data.objects.new("HeroRig",arm_data); bpy.context.collection.objects.link(rig)
@@ -215,7 +233,7 @@ for name,headp,tailp,parent in bones:
     if parent:b.parent=arm_data.edit_bones.get(parent)
 bpy.ops.object.mode_set(mode="OBJECT")
 # Bind deformable body pieces; clothes/hair remain rigid parented to torso/head to avoid bad auto weights
-deform_prefix=("Body |","Neck","Face |","Chin","Nose","Nostril","Ear","Eye","Upper eyelid","Eyebrow","Upper lip","Lower lip","Shoulder","Shoulder | deltoid","Upper arm","Forearm","Palm","Finger","Thumb","Thigh","Knee","Calf","Ankle")
+deform_prefix=("Organic body","Eye","Upper eyelid","Eyebrow","Upper lip","Lower lip","Finger","Thumb")
 for ob in list(bpy.context.scene.objects):
     if ob.type!="MESH" or ob==rig: continue
     if ob.name.startswith(deform_prefix):
