@@ -10,7 +10,8 @@
     "test:rules": "tsx scripts/test-rules.ts",
     "test:motion": "tsx scripts/test-motion.ts",
     "test:mocap": "tsx scripts/test-mocap.ts",
-    "test": "npm run test:rules && npm run test:motion && npm run test:mocap"
+    "test:ai": "tsx scripts/test-ai.ts",
+    "test": "npm run test:rules && npm run test:motion && npm run test:mocap && npm run test:ai"
   },
   "dependencies": {
     "@types/three": "^0.187.0",
