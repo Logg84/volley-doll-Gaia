@@ -1,7 +1,7 @@
 "use client";
 // ============ Controlli touch: joystick + pulsanti ============
 import { useEffect, useRef } from "react";
-import type { InputSystem } from "@/game/input";
+import type { ActionKey, InputSystem } from "@/game/input";
 
 export default function TouchControls({ input, serveMode }: { input: InputSystem; serveMode: boolean }) {
   const joyZoneRef = useRef<HTMLDivElement>(null);
@@ -9,6 +9,19 @@ export default function TouchControls({ input, serveMode }: { input: InputSystem
   const knobRef = useRef<HTMLDivElement>(null);
   const joyId = useRef<number | null>(null);
   const origin = useRef({ x: 0, y: 0 });
+  const touchActions = useRef(new Set<ActionKey>());
+  const touchTimers = useRef<Partial<Record<ActionKey, ReturnType<typeof setTimeout>>>>({});
+
+  const pressTouch = (action: ActionKey) => {
+    touchActions.current.add(action);
+    input.touchPress(action);
+  };
+  const releaseTouch = (action: ActionKey) => {
+    touchActions.current.delete(action);
+    input.touchRelease(action);
+    clearTimeout(touchTimers.current[action]);
+    delete touchTimers.current[action];
+  };
 
   useEffect(() => {
     const zone = joyZoneRef.current;
@@ -63,29 +76,40 @@ export default function TouchControls({ input, serveMode }: { input: InputSystem
     zone.addEventListener("pointermove", onMove);
     zone.addEventListener("pointerup", up);
     zone.addEventListener("pointercancel", up);
+    zone.addEventListener("lostpointercapture", up);
     return () => {
       zone.removeEventListener("pointerdown", down);
       zone.removeEventListener("pointermove", onMove);
       zone.removeEventListener("pointerup", up);
       zone.removeEventListener("pointercancel", up);
+      zone.removeEventListener("lostpointercapture", up);
+      joyId.current = null;
+      input.setTouchMove(0, 0, false);
+      base.style.display = "none";
+      knob.style.display = "none";
+      for (const timer of Object.values(touchTimers.current)) if (timer) clearTimeout(timer);
+      touchTimers.current = {};
+      for (const action of touchActions.current) input.touchRelease(action);
+      touchActions.current.clear();
     };
   }, [input]);
 
   const holdBtn = (action: "serve" | "schiacciata") => ({
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
-      input.touchPress(action);
+      pressTouch(action);
     },
-    onPointerUp: () => input.touchRelease(action),
-    onPointerLeave: () => input.touchRelease(action),
-    onPointerCancel: () => input.touchRelease(action),
+    onPointerUp: () => releaseTouch(action),
+    onPointerLeave: () => releaseTouch(action),
+    onPointerCancel: () => releaseTouch(action),
   });
 
   const tapBtn = (action: "jump" | "bagher" | "palleggio" | "scivolata" | "schiacciata") => ({
     onPointerDown: (e: React.PointerEvent) => {
       e.preventDefault();
-      input.touchPress(action);
-      setTimeout(() => input.touchRelease(action), 80);
+      clearTimeout(touchTimers.current[action]);
+      pressTouch(action);
+      touchTimers.current[action] = setTimeout(() => releaseTouch(action), 80);
     },
   });
 

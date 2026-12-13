@@ -5,7 +5,12 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test:rules": "tsx scripts/test-rules.ts",
+    "test:motion": "tsx scripts/test-motion.ts",
+    "test:mocap": "tsx scripts/test-mocap.ts",
+    "test": "npm run test:rules && npm run test:motion && npm run test:mocap"
   },
   "dependencies": {
     "@types/three": "^0.187.0",

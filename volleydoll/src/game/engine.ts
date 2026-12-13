@@ -1,7 +1,7 @@
 // ============ Motore di gioco VolleyDolls ============
 import * as THREE from "three";
 import type { DollAction } from "./doll";
-import { buildDoll, DollAnimator, applyPhotoFace } from "./doll";
+import { buildDoll, DollAnimator, applyPhotoFace, disposeDoll } from "./doll";
 import type { DollConfig, HudState, MatchConfig, MatchPhase } from "./types";
 import { buildArena, buildLandingMarker, buildPlayerRing, buildLights, type ArenaWithBall, type LandingMarker, type PlayerRing } from "./arena";
 import { COURT, PHYS, RULES } from "./constants";
@@ -131,6 +131,8 @@ export class GameEngine {
   private brains: [TeamBrain, TeamBrain] | null = null;
   private raf = 0;
   private lastTime = 0;
+  private disposed = false;
+  private timers = new Set<ReturnType<typeof setTimeout>>();
   private hudThrottle = 0;
   private matchEnded = false;
   private lastRallyEnd: { winner: 0 | 1; reason: string; detail: string; at: number } | null = null;
@@ -288,20 +290,30 @@ export class GameEngine {
   }
 
   dispose() {
+    this.disposed = true;
     this.running = false;
     cancelAnimationFrame(this.raf);
+    for (const timer of this.timers) clearTimeout(timer);
+    this.timers.clear();
     this.input.detach();
     window.removeEventListener("resize", this.onResize);
     EngineGlobals.trigger = null;
-    for (const p of this.players) {
-      p.rig.root.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
-    }
+    // Evita che il hook di debug mantenga in vita il motore dopo lo smontaggio.
+    delete (window as unknown as Record<string, unknown>).__vdDebug;
+    for (const p of this.players) disposeDoll(p.rig);
     this.arena?.dispose();
     this.marker?.dispose();
     this.playerRing?.dispose();
     this.renderer?.dispose();
+  }
+
+  private schedule(callback: () => void, delayMs: number) {
+    const timer = setTimeout(() => {
+      this.timers.delete(timer);
+      if (!this.disposed) callback();
+    }, delayMs);
+    this.timers.add(timer);
+    return timer;
   }
 
   private onResize = () => {
@@ -992,7 +1004,7 @@ export class GameEngine {
       this.matchEnded = true;
       Sound.play(this.rules.winner === 0 ? "matchwin" : "setwin");
       this.pushHud(true);
-      setTimeout(() => {
+      this.schedule(() => {
         this.cb.onMatchEnd({
           userWon: this.rules.winner === 0,
           setsA: this.rules.sets[0],
@@ -1005,7 +1017,7 @@ export class GameEngine {
     if (r.courtSwapNow) {
       this.bannerExtra = "Cambio campo!";
       this.rules.noteTieBreakSwapDone();
-      setTimeout(() => this.swapSides(), 900);
+      this.schedule(() => this.swapSides(), 900);
     }
     this.pushHud(true);
   }
@@ -1355,7 +1367,7 @@ export class GameEngine {
     }
     Sound.play(userWon ? "matchwin" : "setwin");
     this.pushHud(true);
-    setTimeout(() => {
+    this.schedule(() => {
       this.cb.onMatchEnd({
         userWon,
         setsA: userWon ? 3 : 1,

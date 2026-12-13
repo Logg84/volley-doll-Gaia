@@ -252,7 +252,32 @@ export function buildArena(fanColors?: { home: string; away: string }): Arena & 
     ball,
     dispose: () => {
       crowd.dispose();
-      for (const d of disposables) d.dispose();
+
+      // Raccoglie anche le risorse dei mesh di supporto (linee, antenne,
+      // tabelloni, ecc.) che non erano tutte presenti nell'array manuale.
+      // I Set impediscono dispose ripetuti per materiali/texture condivisi.
+      const geometries = new Set<THREE.BufferGeometry>();
+      const materials = new Set<THREE.Material>();
+      const textures = new Set<THREE.Texture>();
+      for (const d of disposables) {
+        if (d instanceof THREE.BufferGeometry) geometries.add(d);
+        else if (d instanceof THREE.Material) materials.add(d);
+        else if (d instanceof THREE.Texture) textures.add(d);
+      }
+      g.traverse((object) => {
+        const mesh = object as THREE.Mesh;
+        if (mesh.geometry instanceof THREE.BufferGeometry) geometries.add(mesh.geometry);
+        const meshMaterials = Array.isArray(mesh.material) ? mesh.material : mesh.material ? [mesh.material] : [];
+        for (const material of meshMaterials) {
+          materials.add(material);
+          for (const value of Object.values(material)) {
+            if (value instanceof THREE.Texture) textures.add(value);
+          }
+        }
+      });
+      for (const geometry of geometries) geometry.dispose();
+      for (const texture of textures) texture.dispose();
+      for (const material of materials) material.dispose();
     },
   };
   return arena;

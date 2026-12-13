@@ -89,6 +89,7 @@ export class RulesEngine {
       } else {
         this.setNumber += 1;
         this.pendingCourtSwap = true;
+        courtSwapNow = true; // cambio metà campo tra un set e il successivo
         this.phase = "set-break";
         this.phaseTimer = 0;
       }

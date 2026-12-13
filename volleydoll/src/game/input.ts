@@ -40,6 +40,7 @@ export class InputSystem {
     window.removeEventListener("keydown", this.onKeyDown);
     window.removeEventListener("keyup", this.onKeyUp);
     window.removeEventListener("blur", this.onBlur);
+    this.onBlur();
   }
 
   private onKeyDown = (e: KeyboardEvent) => {
@@ -66,9 +67,13 @@ export class InputSystem {
 
   private onBlur = () => {
     this.keys.clear();
+    this.justPressed.clear();
     this.heldActions.clear();
     this.moveX = 0;
     this.moveZ = 0;
+    this.touchActive = false;
+    this.touchX = 0;
+    this.touchY = 0;
   };
 
   // ---- API per i controlli touch ----
