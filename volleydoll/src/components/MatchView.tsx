@@ -208,13 +208,16 @@ export default function MatchView() {
               [ ]
             </button>
           )}
-          <button
-            className={"btn-pause cam" + (motionOn ? " on" : "")}
-            onClick={() => setMotionOn((v) => !v)}
-            title="Modalità Telecamera: gioca col corpo (richiede fotocamera)"
-          >
-            CAM
-          </button>
+          {/* Motion camera is opt-in. It stays unavailable in the default camera-free playtest build. */}
+          {process.env.NEXT_PUBLIC_ENABLE_MOTION_CAM === "true" && (
+            <button
+              className={"btn-pause cam" + (motionOn ? " on" : "")}
+              onClick={() => setMotionOn((v) => !v)}
+              title="Modalità Telecamera: gioca col corpo (richiede fotocamera)"
+            >
+              CAM
+            </button>
+          )}
 
           {touchMode && !motionOn && engineRef.current && !paused && !result && (
             <TouchControls input={engineRef.current.input} serveMode={serveMode} />
