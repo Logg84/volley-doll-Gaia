@@ -599,18 +599,32 @@ export function buildPlayerRing(): PlayerRing {
 }
 
 export function buildLights(scene: THREE.Scene) {
-  scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x8a7a66, 0.95));
-  const dir = new THREE.DirectionalLight(0xfff2df, 1.55);
-  dir.position.set(8, 16, 6);
-  dir.castShadow = true;
-  dir.shadow.mapSize.set(2048, 2048);
-  dir.shadow.camera.left = -16;
-  dir.shadow.camera.right = 16;
-  dir.shadow.camera.top = 18;
-  dir.shadow.camera.bottom = -18;
-  dir.shadow.camera.far = 45;
-  scene.add(dir);
-  const fill = new THREE.DirectionalLight(0xbcd4ff, 0.55);
+  // Luce ambiente morbida: mantiene leggibili anche i dettagli in ombra.
+  scene.add(new THREE.HemisphereLight(0xe5edff, 0x78624f, 0.9));
+
+  // Key light calda dall'alto: definisce volumi, volti e pieghe delle divise.
+  const key = new THREE.DirectionalLight(0xfff0dc, 1.6);
+  key.position.set(8, 16, 6);
+  key.castShadow = true;
+  key.shadow.mapSize.set(2048, 2048);
+  key.shadow.camera.left = -16;
+  key.shadow.camera.right = 16;
+  key.shadow.camera.top = 18;
+  key.shadow.camera.bottom = -18;
+  key.shadow.camera.far = 45;
+  scene.add(key);
+
+  // Fill fredda frontale + rim posteriore: separano le giocatrici dallo sfondo.
+  const fill = new THREE.DirectionalLight(0xc5d9ff, 0.58);
   fill.position.set(-10, 10, -8);
   scene.add(fill);
+
+  const rim = new THREE.DirectionalLight(0xb8c9ff, 0.72);
+  rim.position.set(-7, 11, -18);
+  scene.add(rim);
+
+  // Rimbalzo caldo molto leggero sul lato campo, senza nuove ombre dinamiche.
+  const bounce = new THREE.DirectionalLight(0xffd5ad, 0.22);
+  bounce.position.set(0, 5, 14);
+  scene.add(bounce);
 }
