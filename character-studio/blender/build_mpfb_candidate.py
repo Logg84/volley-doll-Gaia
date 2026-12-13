@@ -735,25 +735,27 @@ for side in (-1, 1):
     shoe.vertex_groups.new(name=foot.name).add(list(range(len(shoe.data.vertices))), 1.0, "REPLACE")
     shoe_objects.append(shoe)
 
-# Unisci le nuove superfici alla mesh skinnata: il modifier armature e i pesi
-# dell'oggetto principale restano attivi; ogni accessorio segue il proprio osso.
-bpy.ops.object.select_all(action="DESELECT")
-for ob in hair_objects + short_objects + shoe_objects + [o for o in bpy.context.scene.objects if o.name in
-        {"VD_Jersey_3D", "VD_Jersey_Hem", "VD_Shorts_Waistband"}]:
-    ob.select_set(True)
-human.select_set(True)
-bpy.context.view_layer.objects.active = human
-bpy.ops.object.join()
-human.data.update()
+# Mantieni gli accessori come mesh indipendenti e skinnate.
+# Il join precedente eliminava alcuni slot materiale nel GLB esportato:
+# l'export separato conserva capelli, kit e scarpe e rende verificabili i pesi.
+accessory_objects = hair_objects + short_objects + shoe_objects + [
+    o for o in bpy.context.scene.objects
+    if o.name in {"VD_Jersey_3D", "VD_Jersey_Hem", "VD_Shorts_Waistband"}
+]
+bone_names = {b.name for b in rig.data.bones}
+for ob in accessory_objects:
+    groups = {g.name for g in ob.vertex_groups}
+    assert groups & bone_names, f"{ob.name}: nessun vertex group compatibile col rig"
+    arm = ob.modifiers.new(name="VD_Armature", type="ARMATURE")
+    arm.object = rig
+    ob.parent = rig
+    ob.matrix_parent_inverse = rig.matrix_world.inverted()
 
-# Verifica che gli accessori abbiano gruppi compatibili con le ossa.
-required_groups = {"head", spine, pelvis, "foot_l", "foot_r"}
-missing_groups = required_groups - {g.name for g in human.vertex_groups}
-assert not missing_groups, f"gruppi rig mancanti per accessori: {missing_groups}"
+human.data.update()
 
 
 # ---------- 6. misure ----------
-points = world_points(human)
+points = world_points(human) + [p for ob in accessory_objects for p in world_points(ob)]
 lo, hi = bbox(points)
 size = hi - lo
 human.data.calc_loop_triangles()
@@ -864,8 +866,8 @@ shot("face_threequarter", 25, (900, 900), focus=Vector((0, eye_mid.y, eye_mid.z 
 
 # ---------- 8. export e verifica ----------
 bpy.ops.object.select_all(action="DESELECT")
-human.select_set(True)
-rig.select_set(True)
+for ob in [human, rig] + accessory_objects:
+    ob.select_set(True)
 bpy.context.view_layer.objects.active = rig
 glb = os.path.join(OUT, "mpfb_candidate.glb")
 bpy.ops.export_scene.gltf(filepath=glb, export_format="GLB", use_selection=True, export_yup=True,
@@ -887,9 +889,10 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=glb)
 diag("4 reimport GLB in scena pulita")
 rig2 = next(o for o in bpy.context.scene.objects if o.type == "ARMATURE")
-mesh2 = next(o for o in bpy.context.scene.objects
-             if o.type == "MESH" and any(m.type == "ARMATURE" for m in o.modifiers))
-lo2, hi2 = bbox(world_points(mesh2))
+mesh2 = [o for o in bpy.context.scene.objects
+              if o.type == "MESH" and any(m.type == "ARMATURE" for m in o.modifiers)]
+assert mesh2, "nessuna mesh skinnata nel GLB reimportato"
+lo2, hi2 = bbox([p for ob in mesh2 for p in world_points(ob)])
 print(f"REIMPORT dimensioni={fmt(hi2 - lo2)} ossa={len(rig2.data.bones)}")
 assert abs((hi2 - lo2).z - size.z) < 0.01 and len(rig2.data.bones) == len(bones), "reimport incoerente"
 print("MPFB_CANDIDATE_BUILD_OK")
