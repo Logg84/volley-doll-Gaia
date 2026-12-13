@@ -575,6 +575,183 @@ bpy.ops.object.join()
 is_eye = None
 
 
+# ---------- 5c. capelli volumetrici, divisa sagomata e scarpe ----------
+# Geometrie leggere e continue, con pesi sul rig MPFB2. Non sono primitive
+# lasciate visibili: i gusci seguono sezioni anatomiche e le ciocche sono tubi
+# rastremati. Il candidato resta separato dal gioco fino alla review.
+def add_weighted_mesh(name, verts, faces, material, bone_name, smooth=True):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    me.materials.append(material)
+    for poly in me.polygons:
+        poly.use_smooth = smooth
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    vg = ob.vertex_groups.new(name=bone_name)
+    vg.add(list(range(len(verts))), 1.0, "REPLACE")
+    return ob
+
+
+def ring_shell(name, sections, material, bone_name, segments=48):
+    # sections: (z, rx, ry, center_y); asse Y negativo = fronte.
+    verts, faces = [], []
+    for z, rx, ry, cy in sections:
+        for j in range(segments):
+            a = 2 * math.pi * j / segments
+            verts.append((rx * math.cos(a), cy + ry * math.sin(a), z))
+    for k in range(len(sections) - 1):
+        for j in range(segments):
+            a = k * segments + j
+            b = k * segments + (j + 1) % segments
+            faces.append((a, b, b + segments, a + segments))
+    faces.append(tuple(range(segments - 1, -1, -1)))
+    faces.append(tuple((len(sections) - 1) * segments + j for j in range(segments)))
+    return add_weighted_mesh(name, verts, faces, material, bone_name)
+
+
+# Slot materiali coerenti e condivisi nel GLB.
+hair_mat = material("VD_Hair", (0.105, 0.035, 0.025), 0.34)
+shoe_mat = material("VD_Shoes", (0.035, 0.045, 0.075), 0.42)
+trim_mat = material("VD_KitTrim", (0.88, 0.68, 0.24), 0.48)
+
+# Capelli: calotta aderente + ciocche curve in mesh, tutte pesate sulla testa.
+body_lo, body_hi = bbox([v.co.copy() for v in human.data.vertices])
+head_bone = rig.data.bones["head"]
+head_center = (head_bone.head_local + head_bone.tail_local) * 0.5
+head_height = (head_bone.tail_local - head_bone.head_local).length
+head_radius = max(0.075, head_height * 0.43)
+hair_objects = []
+# calotta ellissoidale sopra e dietro il cranio; lascia libero il volto.
+bpy.ops.mesh.primitive_uv_sphere_add(segments=32, ring_count=20,
+    location=(0, head_center.y + 0.018, head_center.z + head_height * 0.12))
+cap = bpy.context.object
+cap.name = "VD_Hair_Cap"
+cap.scale = (head_radius * 1.08, head_radius * 0.93, head_radius * 0.66)
+bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+cap.data.materials.append(hair_mat)
+for p in cap.data.polygons: p.use_smooth = True
+cap.vertex_groups.new(name="head").add(list(range(len(cap.data.vertices))), 1.0, "REPLACE")
+hair_objects.append(cap)
+
+# Ciocche posteriori e laterali, costruite come tubi con raggio graduato.
+def tube_mesh(name, points, radii, material, bone_name="head", sides=8):
+    verts, faces = [], []
+    pts = [Vector(p) for p in points]
+    for i, p in enumerate(pts):
+        tangent = (pts[min(i + 1, len(pts)-1)] - pts[max(i - 1, 0)]).normalized()
+        u = tangent.cross(Vector((0, 1, 0))).normalized()
+        if u.length < 1e-5: u = tangent.cross(Vector((1, 0, 0))).normalized()
+        v = tangent.cross(u).normalized()
+        for j in range(sides):
+            q = p + radii[i] * (math.cos(2*math.pi*j/sides)*u + math.sin(2*math.pi*j/sides)*v)
+            verts.append(tuple(q))
+    for i in range(len(pts)-1):
+        for j in range(sides):
+            a=i*sides+j; b=i*sides+(j+1)%sides
+            faces.append((a,b,b+sides,a+sides))
+    faces += [tuple(range(sides-1,-1,-1)),
+              tuple((len(pts)-1)*sides+j for j in range(sides))]
+    return add_weighted_mesh(name, verts, faces, material, bone_name)
+
+for side in (-1, 1):
+    for strand in range(3):
+        x = side * head_radius * (0.48 + 0.16 * strand)
+        z0 = head_center.z + head_height * (0.36 - 0.08 * strand)
+        tube = tube_mesh(f"VD_Hair_Lock_{side}_{strand}",
+            [(x*0.72, head_center.y-head_radius*0.60, z0),
+             (x*1.08, head_center.y-head_radius*0.25, z0+head_radius*0.24),
+             (x*1.12, head_center.y+head_radius*0.20, z0+head_radius*0.06),
+             (x*0.90, head_center.y+head_radius*0.55, z0-head_radius*0.45)],
+            [head_radius*0.18, head_radius*0.16, head_radius*0.12, head_radius*0.035], hair_mat)
+        hair_objects.append(tube)
+# Frangia: tre ciocche morbide che incorniciano la fronte senza coprire gli occhi.
+for i, side in enumerate((-1, 0, 1)):
+    x = side * head_radius * 0.42
+    hair_objects.append(tube_mesh(f"VD_Hair_Fringe_{i}",
+        [(x*1.2, head_center.y-head_radius*0.88, head_center.z+head_height*0.30),
+         (x*0.9, head_center.y-head_radius*1.02, head_center.z+head_height*0.16),
+         (x*0.55, head_center.y-head_radius*0.98, head_center.z+head_height*0.03)],
+        [head_radius*0.19, head_radius*0.14, head_radius*0.025], hair_mat))
+
+# Maglia: guscio a sezioni che segue torace e vita, con apertura collo e giromanica.
+spine = "spine_02" if "spine_02" in rig.data.bones else "spine_01"
+neck_z = rig.data.bones["neck_01"].head_local.z
+shoulder_z = rig.data.bones["spine_02"].tail_local.z if "spine_02" in rig.data.bones else neck_z - 0.02
+jersey_bottom = neck_z - 0.34
+jersey_top = neck_z - 0.035
+ring_shell("VD_Jersey_3D", [
+    (jersey_bottom, 0.145, 0.090, 0.0),
+    (jersey_bottom+0.035, 0.151, 0.091, 0.0),
+    (jersey_bottom+0.12, 0.137, 0.082, 0.0),
+    (jersey_bottom+0.22, 0.160, 0.094, 0.0),
+    (jersey_top-0.025, 0.178, 0.095, 0.0),
+    (jersey_top, 0.125, 0.078, 0.0),
+], human.data.materials[1], spine)
+
+# Bordino oro sul fondo della maglia: una fascia sottile, non una texture piatta.
+ring_shell("VD_Jersey_Hem", [
+    (jersey_bottom-0.004, 0.152, 0.092, 0.0),
+    (jersey_bottom+0.009, 0.153, 0.093, 0.0),
+], trim_mat, spine)
+
+# Pantaloncini aderenti con due aperture gamba e cintura; i due pannelli
+# sono sagomati separatamente per evitare l'effetto gonna/cilindro.
+pelvis = "pelvis" if "pelvis" in rig.data.bones else "spine_01"
+hip_z = rig.data.bones[pelvis].head_local.z
+short_objects = []
+for side in (-1, 1):
+    cx = side * 0.075
+    sections = [(hip_z+0.025, 0.083, 0.073, 0.0),
+                (hip_z-0.035, 0.088, 0.078, 0.0),
+                (hip_z-0.115, 0.082, 0.074, 0.0)]
+    # pannello a mezzo guscio attorno alla singola coscia
+    verts, faces, seg = [], [], 28
+    for z, rx, ry, cy in sections:
+        for j in range(seg):
+            a = (j/ (seg-1) - 0.5) * math.pi
+            verts.append((cx + rx*math.sin(a), cy - ry*math.cos(a), z))
+    for k in range(len(sections)-1):
+        for j in range(seg-1):
+            a=k*seg+j; faces.append((a,a+1,a+1+seg,a+seg))
+    short_objects.append(add_weighted_mesh(f"VD_Shorts_{side}", verts, faces, human.data.materials[1], pelvis))
+ring_shell("VD_Shorts_Waistband", [
+    (hip_z+0.005, 0.153, 0.091, 0.0),
+    (hip_z+0.025, 0.154, 0.092, 0.0),
+], trim_mat, pelvis)
+
+# Scarpe da pallavolo: volumi bassi e allungati, orientati verso il fronte (-Y).
+shoe_objects = []
+for side in (-1, 1):
+    foot = rig.data.bones["foot_l" if side < 0 else "foot_r"]
+    center = (foot.head_local + foot.tail_local) * 0.5
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=24, ring_count=12,
+        location=(center.x, center.y-0.035, max(0.045, center.z+0.005)))
+    shoe = bpy.context.object
+    shoe.name = f"VD_Volley_Shoe_{side}"
+    shoe.scale = (0.060, 0.125, 0.052)
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    shoe.data.materials.append(shoe_mat)
+    for p in shoe.data.polygons: p.use_smooth = True
+    shoe.vertex_groups.new(name=foot.name).add(list(range(len(shoe.data.vertices))), 1.0, "REPLACE")
+    shoe_objects.append(shoe)
+
+# Unisci le nuove superfici alla mesh skinnata: il modifier armature e i pesi
+# dell'oggetto principale restano attivi; ogni accessorio segue il proprio osso.
+bpy.ops.object.select_all(action="DESELECT")
+for ob in hair_objects + short_objects + shoe_objects + [o for o in bpy.context.scene.objects if o.name in
+        {"VD_Jersey_3D", "VD_Jersey_Hem", "VD_Shorts_Waistband"}]:
+    ob.select_set(True)
+human.select_set(True)
+bpy.context.view_layer.objects.active = human
+bpy.ops.object.join()
+human.data.update()
+
+# Verifica che gli accessori abbiano gruppi compatibili con le ossa.
+required_groups = {"head", spine, pelvis, "foot_l", "foot_r"}
+missing_groups = required_groups - {g.name for g in human.vertex_groups}
+assert not missing_groups, f"gruppi rig mancanti per accessori: {missing_groups}"
+
+
 # ---------- 6. misure ----------
 points = world_points(human)
 lo, hi = bbox(points)
