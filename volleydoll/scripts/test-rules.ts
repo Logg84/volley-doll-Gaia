@@ -1,6 +1,6 @@
 // Test del motore regole FIVB e della fisica della palla
 import { RulesEngine } from "../src/game/rules";
-import { solveArc, predictAtHeight, clearsNet, newBallState } from "../src/game/ball";
+import { solveArc, predictAtHeight, clearsNet, newBallState, stepBall } from "../src/game/ball";
 import * as THREE from "three";
 import { PHYS, COURT } from "../src/game/constants";
 
@@ -114,6 +114,22 @@ const assert = (cond: boolean, msg: string) => {
     // verifica coerenza
     const y = pos.y + v.y * p.t - 4.905 * p.t * p.t;
     assert(Math.abs(y - 1.0) < 0.05, "altezza prevista coerente");
+  }
+}
+
+// ---- fisica: il punto di caduta usa l'impatto, non la fine del frame ----
+{
+  const b = newBallState();
+  b.pos.set(4.15, 0.5, -2);
+  b.vel.set(10, -10, 0);
+  let floor: { pos: THREE.Vector3; insideCourt: boolean; side: 1 | -1 } | null = null;
+  stepBall(b, 0.05, (e) => {
+    if (e.type === "floor") floor = e;
+  });
+  assert(floor !== null, "rilevato impatto col pavimento");
+  if (floor) {
+    assert(floor.insideCourt, "palla dentro: si valuta il punto effettivo d'impatto");
+    assert(floor.pos.x <= COURT.halfWidth + 0.05, "posizione evento all'impatto, non a fine frame");
   }
 }
 
