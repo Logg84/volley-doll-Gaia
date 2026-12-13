@@ -104,7 +104,12 @@ curve("Upper lip",[(-.042,-.183,2.345),(0,-.195,2.351),(.042,-.183,2.345)],.009,
 curve("Lower lip",[(-.035,-.184,2.34),(0,-.194,2.333),(.035,-.184,2.34)],.008,skin_light)
 
 # Hair cap and long sculpted locks
-uv("Hair cap",(0,.025,2.66),(.222,.19,.19),hair,40,28)
+# Lower scalp silhouette and sculpted crown flow.
+uv("Hair cap",(0,.025,2.645),(.218,.178,.145),hair,48,32)
+for s in [-1,1]:
+    for k in range(3):
+        x=s*(.035+k*.052)
+        curve("Crown hair flow",[(x*.45,-.12,2.735-k*.008),(x,-.045,2.775-k*.012),(s*(.17+k*.012),.055,2.70-k*.018)],.012 if k else .015,hair_hi if k==1 else hair)
 # Back hair volume
 uv("Hair back",(0,.095,2.48),(.205,.115,.29),hair,40,28)
 # Parted fringe locks, swept sideways
@@ -122,11 +127,13 @@ curve("Ponytail strand",[(.025,.20,2.55),(.08,.255,2.43),(.12,.22,2.30)],.018,ha
 
 # Arms and legs: smooth lofted tapered segments, shoulders blended by overlap
 for s in [-1,1]:
-    uv("Shoulder",(s*.36,0,1.98),(.15,.15,.16),skin,32,20)
+    # Anatomical shoulder transition instead of a detached sphere.
+    loft("Shoulder | deltoid",[
+      ((s*.27,0,2.015),.105,.125),((s*.34,0,2.005),.135,.135),
+      ((s*.405,0,1.955),.115,.12),((s*.435,0,1.89),.092,.105)],skin,32)
     loft("Upper arm",[
-      ((s*.37,0,1.91),.115,.115),((s*.43,0,1.82),.105,.10),
-      ((s*.48,0,1.68),.085,.085),((s*.50,0,1.60),.075,.075)],skin,24)
-    uv("Elbow",(s*.50,0,1.59),(.078,.078,.078),skin,24,16)
+      ((s*.39,0,1.93),.105,.105),((s*.435,0,1.83),.098,.095),
+      ((s*.48,0,1.69),.078,.078),((s*.50,0,1.60),.068,.068)],skin,32)
     loft("Forearm",[
       ((s*.50,0,1.58),.075,.075),((s*.53,-.005,1.48),.078,.072),
       ((s*.55,-.01,1.36),.055,.058),((s*.55,-.015,1.30),.048,.05)],skin,24)
@@ -141,7 +148,10 @@ for s in [-1,1]:
     loft("Thigh",[
       ((s*.16,0,1.22),.15,.14),((s*.17,0,1.12),.145,.13),
       ((s*.18,0,.94),.115,.11),((s*.18,0,.82),.095,.095)],skin,28)
-    uv("Knee",(s*.18,-.005,.80),(.096,.10,.10),skin,28,18)
+    # Subtle knee transition, avoiding a detached joint sphere.
+    loft("Knee | transition",[
+      ((s*.18,0,.87),.102,.098),((s*.18,-.002,.82),.092,.09),
+      ((s*.18,0,.77),.086,.085)],skin,32)
     loft("Calf",[
       ((s*.18,0,.78),.09,.09),((s*.18,.005,.68),.095,.09),
       ((s*.18,.01,.49),.075,.075),((s*.18,0,.28),.055,.06),
@@ -167,14 +177,14 @@ bpy.ops.object.text_add(location=(0,-.209,1.72),rotation=(pi/2,0,0))
 num=bpy.context.object; num.name="Jersey number 07"; num.data.body="07"; num.data.align_x="CENTER"; num.data.size=.105; num.data.extrude=.001; num.data.materials.append(white)
 # Shorts
 shorts=loft("Shorts | tailored",[
- ((0,0,1.13),.28,.16),((0,0,1.20),.30,.17),((0,0,1.29),.29,.165),
- ((0,0,1.39),.28,.16),((0,0,1.46),.25,.15)],navy,36)
+ ((0,0,1.13),.315,.19),((0,0,1.20),.335,.195),((0,0,1.29),.325,.19),
+ ((0,0,1.39),.305,.18),((0,0,1.46),.265,.16)],navy,36)
 for s in [-1,1]:
     curve("Shorts side stripe",[(s*.27,-.11,1.40),(s*.29,-.13,1.28),(s*.27,-.12,1.16)],.012,pink)
 
 # subtle body contour accents / elbow and knee definition
 for s in [-1,1]:
-    curve("Knee contour",[(s*.18-.05,-.083,.81),(s*.18,-.104,.84),(s*.18+.05,-.083,.81)],.006,skin_light)
+    curve("Knee contour",[(s*.18-.045,-.087,.82),(s*.18,-.094,.84),(s*.18+.045,-.087,.82)],.004,skin_light)
 
 # Rig: full humanoid skeleton with fingers; geometry gets conservative nearest-bone weights
 arm_data=bpy.data.armatures.new("HeroRig")
@@ -205,7 +215,7 @@ for name,headp,tailp,parent in bones:
     if parent:b.parent=arm_data.edit_bones.get(parent)
 bpy.ops.object.mode_set(mode="OBJECT")
 # Bind deformable body pieces; clothes/hair remain rigid parented to torso/head to avoid bad auto weights
-deform_prefix=("Body |","Neck","Face |","Chin","Nose","Nostril","Ear","Eye","Upper eyelid","Eyebrow","Upper lip","Lower lip","Shoulder","Upper arm","Elbow","Forearm","Palm","Finger","Thumb","Thigh","Knee","Calf","Ankle")
+deform_prefix=("Body |","Neck","Face |","Chin","Nose","Nostril","Ear","Eye","Upper eyelid","Eyebrow","Upper lip","Lower lip","Shoulder","Shoulder | deltoid","Upper arm","Forearm","Palm","Finger","Thumb","Thigh","Knee","Calf","Ankle")
 for ob in list(bpy.context.scene.objects):
     if ob.type!="MESH" or ob==rig: continue
     if ob.name.startswith(deform_prefix):
