@@ -18,9 +18,9 @@ Outputs are written to `character-studio/output/`:
 
 ## Important limitations of this first generator pass
 
-- The geometry is a procedural blockout with shaped lofts and sculptural primitives. It is not yet a production sculpt or retopologized deforming mesh.
-- A humanoid armature is created, but skin weights are not automatically assigned. Rig binding and pose/deformation tests are mandatory.
+- The geometry is a procedural blockout with a voxel-unified skin surface. It is not yet a production sculpt or retopologized deforming mesh.
+- Proximity-based starter weights are assigned to the humanoid armature. They must be corrected and validated with pose/deformation tests.
 - The face, hairstyle, outfit seams and silhouette need visual refinement against the approved concept.
-- The preview/render and GLB have not been generated in this ChatGPT runtime because Blender CLI is not installed here.
+- The preview/render and GLB have not been generated in this ChatGPT runtime because Blender CLI is not installed here. The PR adds a GitHub Actions Blender build and a structural validation script; its first successful run is still required.
 
-Do not integrate this GLB into the live game or generate the roster from it until the model passes the review gate in `../ASSET-SPEC.md`.
+Run `blender -b character-studio/output/hero_character.blend --python character-studio/blender/validate_hero.py` after generation. Do not integrate this GLB into the live game or generate the roster from it until the model passes the review gate in `../ASSET-SPEC.md` and the approved concept has been checked visually.
