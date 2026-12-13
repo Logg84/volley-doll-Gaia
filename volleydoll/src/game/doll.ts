@@ -708,6 +708,27 @@ function addHair(g: THREE.Group, style: HairStyle, color: string, headR: number)
   scalp.castShadow = true;
   g.add(scalp);
 
+  // Ciocche scolpite sulla calotta: sottili curve in rilievo che seguono
+  // il volume del cranio e danno direzione alla chioma senza texture pesanti.
+  const strandColor = new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.13);
+  const strandMat = mat("#" + strandColor.getHexString(), { rough: 0.72 });
+  const strandOffsets = [-0.62, -0.34, 0, 0.34, 0.62];
+  for (const offset of strandOffsets) {
+    const x = offset * headR;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x * 0.72, headR * 0.69, headR * 0.73),
+      new THREE.Vector3(x * 0.92, headR * 0.91, headR * 0.48),
+      new THREE.Vector3(x, headR * 1.035, headR * 0.02),
+      new THREE.Vector3(x * 0.72, headR * 0.83, -headR * 0.48),
+    ]);
+    const strand = new THREE.Mesh(
+      new THREE.TubeGeometry(curve, 10, headR * 0.018, 5, false),
+      strandMat,
+    );
+    strand.castShadow = true;
+    g.add(strand);
+  }
+
   // frangia a tre ciocche: separate e spazzate ai lati
   const fringe = new THREE.Group();
   const bumps: [number, number, number, number][] = [
