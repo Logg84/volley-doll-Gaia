@@ -174,6 +174,31 @@ for name,headp,tailp,parent in bones:
     b=arm_data.edit_bones.new(name); b.head=headp; b.tail=tailp
     if parent: b.parent=arm_data.edit_bones.get(parent)
 bpy.ops.object.mode_set(mode="OBJECT")
+# Fuse all intersecting skin-colored anatomy into one continuous organic surface.
+# Facial accessories (eyes, brows, lips) and uniform/hair remain separate.
+skin_parts = [
+    obj for obj in bpy.context.scene.objects
+    if obj.type == "MESH" and SKIN in list(obj.data.materials)
+]
+if skin_parts:
+    bpy.ops.object.select_all(action="DESELECT")
+    for obj in skin_parts:
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = skin_parts[0]
+    bpy.ops.object.join()
+    organic_body = bpy.context.object
+    organic_body.name = "Body | unified organic skin"
+    remesh = organic_body.modifiers.new("Anatomy | voxel union", "REMESH")
+    remesh.mode = "VOXEL"
+    remesh.voxel_size = 0.014
+    remesh.use_smooth_shade = True
+    bpy.context.view_layer.objects.active = organic_body
+    bpy.ops.object.modifier_apply(modifier=remesh.name)
+    smooth = organic_body.modifiers.new("Anatomy | surface relax", "SMOOTH")
+    smooth.factor = 0.65
+    smooth.iterations = 4
+    bpy.ops.object.modifier_apply(modifier=smooth.name)
+
 # Bind every character mesh to the nearest two anatomical bone segments.
 # This deterministic proximity weighting is a usable starting point, not a substitute
 # for corrective weight painting and deformation review.
