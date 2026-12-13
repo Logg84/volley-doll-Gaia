@@ -32,6 +32,10 @@ export default function HowToScreen() {
             lontane e basse.
             <br />
             <span className="kbd">Spazio</span> <b>Salto</b> libero.
+            <br />
+            <b>Su telefono:</b> usa i pulsanti touch a destra: <b>SALTO</b>, <b>SCHIACCIATA</b>,
+            <b> PALLEGGIO</b>, <b>BAGHER</b> e <b>SCIVOLATA</b>. Durante il servizio compare
+            <b> BATTUTA</b>: tienila premuta per caricare e rilasciala per servire.
           </p>
         </div>
         <div className="howto-card">
