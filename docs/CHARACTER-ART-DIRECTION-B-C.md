@@ -66,3 +66,39 @@ Il personaggio campione è approvabile quando, osservato nella partita e non sol
 - [ ] Estensione coerente agli altri personaggi.
 
 L'immagine di riferimento condivisa in chat è un riferimento estetico, non un asset 3D pronto per l'integrazione. La ricostruzione deve essere realizzata con asset e geometrie effettivamente utilizzabili dal gioco.
+
+
+## Prima iterazione personaggio campione — 13/12/2026
+
+La prima iterazione B+C su `main` è stata estesa in un branch dedicato:
+- volto con ponte nasale e punta distinti, guance raccordate, orecchie con conca interna, palpebra superiore curva e sopracciglia scolpite;
+- labbro inferiore e dettagli della bocca coerenti con le espressioni configurabili;
+- dettagli della divisa e cuciture laterali;
+- riflesso longitudinale continuo sulle code animate per dare una forma di ciocca più credibile;
+- mantenuti rig e animazioni esistenti, palette personalizzabile e costo geometrico contenuto.
+
+Questa è una fase di modellazione procedurale, non ancora l'approvazione visiva finale. La verifica decisiva richiede screenshot aggiornati e confronto con la reference approvata. Non estendere il design all'intero roster finché il personaggio campione non supera il controllo visivo.
+
+
+### Second pass di rifinitura del campione
+- Cranio con mandibola più stretta e fronte leggermente rastremata, deformando la geometria sferica e conservando le UV per il foto-volto.
+- Geometria radiale degli arti aumentata da 18 a 24 segmenti per una silhouette più continua.
+- Palpebra inferiore sottile e curva, in aggiunta alla palpebra superiore.
+- Piping del colletto e bordino manica per una divisa più rifinita.
+- Le geometrie aggiuntive sono create nel rig del personaggio e liberate da `disposeDoll`.
+
+
+### Verifica visiva automatizzata del personaggio
+Lo script Playwright `volleydoll/scripts/e2e-screenshots.mjs` acquisisce ora il personaggio direttamente dal Camerino in tre angolazioni (frontale, tre-quarti e retro) prima del test partita 2v2. Verifica anche che il canvas di anteprima sia visibile e abbia dimensioni plausibili. Questi screenshot sono la base per il controllo visivo della reference; non sostituiscono il test sul dispositivo fisico.
+
+
+## Revisione screenshot B+C — correzione anatomia del volto
+
+La revisione visiva degli screenshot browser del commit `131d59f` ha evidenziato un difetto bloccante: occhi e sopracciglia risultavano parzialmente/in gran parte inglobati nella superficie del cranio e la preview ruotava automaticamente, rendendo casuale la vista di valutazione.
+
+Correzioni applicate nel branch:
+- spostati occhi, sopracciglia e ciglia oltre la superficie frontale del cranio, mantenendo proporzioni contenute;
+- preview frontale stabile all'apertura; la rotazione resta disponibile con trascinamento, senza rotazione automatica che nasconde il volto durante gli screenshot;
+- prossimo criterio di accettazione: screenshot frontale e tre-quarti devono mostrare chiaramente entrambi gli occhi, iridi, palpebre, sopracciglia, naso e bocca; poi confronto del volto con reference B+C.
+
+Questa correzione è stata motivata da ispezione effettiva degli screenshot browser. Il personaggio campione resta in iterazione e non va ancora esteso a tutto il roster.

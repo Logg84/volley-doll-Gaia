@@ -56,7 +56,7 @@ export default function GameShell() {
   return (
     <div id="game-root">
       <BgmPlayer />
-      {screen !== "match" && <MenuBackground />}
+      {screen !== "match" && screen !== "editor" && <MenuBackground />}
       <div className="app-bg" />
       <div className="screen-content" style={{ position: "fixed", inset: 0, zIndex: 2 }}>
         {screen === "home" && <HomeScreen />}

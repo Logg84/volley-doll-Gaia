@@ -186,7 +186,7 @@ export default function EditorScreen() {
       <h2 className="section">Camerino — {editorSlot === 0 ? "titolare" : "compagna di squadra"}</h2>
 
       <div className="editor-grid">
-        <DollPreview cfg={cfg} face={editorSlot === 0 ? save.userFace ?? null : null} />
+        <DollPreview cfg={cfg} face={editorSlot === 0 ? save.userFace ?? null : null} focus={tab === "viso" || tab === "capelli" ? "head" : "full"} />
 
         <div className="panel">
           <div className="tabs" style={{ padding: "14px 14px 0" }}>

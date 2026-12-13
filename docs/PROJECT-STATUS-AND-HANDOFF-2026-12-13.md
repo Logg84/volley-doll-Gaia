@@ -124,6 +124,59 @@ L'utente ha chiarito che il problema visivo non riguarda soltanto il viso: i cor
 Non fare merge automatici: le PR restano draft e `main` resta intatta senza consenso esplicito.
 
 
+## Rettifica stato dopo merge — 13/12/2026
+
+Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#7 come draft e `main` non aggiornata.
+
+- PR #1–#7 sono state tutte integrate in `main` tramite merge commit. La sequenza ha rispettato le dipendenze tra branch; le PR sono chiuse e `main` include stabilità, test browser, parquet, polish grafico, fix CSP fotocamera, fix IA e documentazione.
+- CI sulle integrazioni principali su `main` risultano superate.
+- PR #8 è aperta da `main` sul branch `feat/character-bc-reference`.
+- Iterazione B+C comprende cranio/mandibola rimodellati mantenendo UV, dettagli di palpebre e sopracciglia, naso/guance/orecchie, piping uniforme, ciocche e riflessi capelli, più risoluzione geometrica degli arti.
+- Lo script Playwright acquisisce il personaggio dal Camerino in tre angolazioni (frontale, tre-quarti, retro) e poi verifica la partita 2v2 e viewport mobile emulato.
+- La CI deve essere valutata sul commit HEAD più recente della PR #8, dopo la modifica dello script E2E e la documentazione.
+- Non è ancora disponibile una validazione visiva umana conclusiva degli screenshot e non è stata fatta prova su smartphone fisico. Il personaggio campione resta in lavorazione fino al confronto con la reference approvata.
+
+
+### Camerino: isolamento della preview 3D
+- La vetrina 3D del menu viene ora nascosta mentre si personalizza il personaggio: prima interferiva visivamente con il modello campione e rendeva gli screenshot del camerino poco leggibili.
+- Il componente `MenuBackground` smonta il proprio rig con `disposeDoll` e libera separatamente le risorse locali del palco; anche la ricostruzione della bambola in seguito a modifiche configurazione usa il cleanup centralizzato.
+- Lo screenshot E2E del Camerino ora mostra solo il personaggio che si sta valutando.
+
+- Ingrandita moderatamente l'inquadratura della preview del Camerino (camera da 4,05 a 3,45 unità) per rendere il personaggio più leggibile e facilitare il controllo dei dettagli sullo schermo.
+
+
+### Terza passata di silhouette atletica
+- Il busto usa ora sezioni ellittiche con profondità differenziata tra bacino, vita, torace e spalle; non più una sezione circolare uniforme.
+- Aumentata la risoluzione radiale degli arti e rimodellate le maniche con profili rastremati.
+- Ridotti e appiattiti i volumi sferici di spalle e ginocchia per attenuare l'effetto articolazione a pallina.
+- Scarpe sportive allungate con suola più ampia e piccoli lacci in rilievo.
+- Questa passata mira a rendere la silhouette più atletica e continua; da verificare sugli screenshot aggiornati.
+
+- Rifiniti i raccordi: ridotti i volumi sferici di spalle, gomiti, polsi, anche, ginocchia e caviglie; orli pantaloncini e fascia vita più sottili; pannelli dei pantaloncini rastremati per attenuare l'aspetto a segmenti.
+
+- Aumentata moderatamente la scala della testa (circa +10%) per avvicinare il rapporto testa/corpo alla reference anime 3D; collo sostituito con profilo rastremato per raccordarlo meglio a cranio e busto.
+
+- Ridotti ulteriormente i volumi sferici sulle spalle della maglia, appiattendoli e integrandoli meglio nella linea trapezio-deltoide per evitare l'effetto spallina/pallina.
+
+- Aggiornato il kit predefinito della nuova giocatrice campione: maglia e shorts navy, numeri/dettagli bianchi, fascia capelli rosa, ginocchiere navy e scarpe chiare. Il preset si applica ai nuovi salvataggi/personaggi predefiniti; non sovrascrive i salvataggi già presenti dell'utente.
+
+- Rifinito il volto anime: occhi leggermente più espressivi e sporgenti dal piano del viso, ponte nasale e guance ridotti per evitare volumi troppo caricaturali; mantenute espressioni e opzioni di personalizzazione.
+
+- Sostituita la frangia composta da tre volumi sferici con tre ciocche curve scolpite in rilievo, per una linea capelli più fluida e meno a "casco".
+
+- Uniformata la risposta dei materiali pelle a una finitura satinata più morbida (roughness 0,76), evitando l'aspetto troppo gessoso sotto le luci dell'arena.
+
+- Rimosse le spalline sferiche aggiuntive e il deltoide sovradimensionato: il raccordo spalla-braccio è affidato alla geometria del busto e alla manica rastremata. Ridimensionati gli occhi per mantenerli espressivi ma non sporgenti in modo caricaturale.
+
+- Rafforzata la silhouette atletica aumentando moderatamente spalle/torace e fianchi e stringendo la vita; fascia vita ridotta a un piping sottile. Allungata la coda alta e resa più naturale la posa di anteprima con gomiti leggermente piegati.
+
+
+### Preview mirata per il volto e i capelli
+- Nel Camerino, selezionando le schede **Viso** o **Capelli**, la camera della preview passa automaticamente a un'inquadratura ravvicinata della testa; Corpo e Outfit mantengono la vista completa.
+- Il test browser acquisisce ora anche screenshot dedicati a volto e capelli, oltre alle tre viste del personaggio completo.
+- La modifica rende possibile valutare separatamente proporzioni del volto, occhi, frangia e acconciature senza perdere la vista generale.
+
+
 ## Fotocamera — gestione interruzione traccia (13/12/2026)
 
 Nel componente `MotionCam` la perdita di una traccia video attiva ora rilascia immediatamente tutti i tasti virtuali e il movimento, cancella la posa memorizzata e mostra un messaggio esplicito con possibilità di riavvio. Allo smontaggio vengono inoltre svuotati i timer dei gesti e cancellata la posa. Questo copre revoca permessi, sensore occupato da un'altra app e interruzioni del sistema operativo; la prova fisica su smartphone resta da fare.
