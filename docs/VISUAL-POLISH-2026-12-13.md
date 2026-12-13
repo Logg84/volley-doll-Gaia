@@ -1,0 +1,63 @@
+# Character and arena visual polish — 2026-12-13
+
+## Intervento
+- Bilanciata la luce ambiente per conservare dettaglio nelle ombre.
+- Rafforzata leggermente la luce chiave calda per dare più volume a volti e divise.
+- Aggiunte due luci direzionali senza ombre: rim fredda per separare le giocatrici dallo sfondo e rimbalzo caldo sul campo.
+- Ridotta la rugosità predefinita dei materiali delle bambole da 0.85 a 0.78; i capelli mantengono la rugosità specifica già impostata.
+- Nessun asset o dipendenza aggiuntiva; nessuna nuova ombra dinamica, per contenere il costo GPU su smartphone.
+
+## Verifiche richieste
+- TypeScript, test, build e smoke test browser desktop/mobile via CI.
+- Revisione visiva degli screenshot: controllare soprattutto incarnati, occhi, divise e leggibilità delle silhouette.
+- Test su dispositivo fisico ancora da eseguire.
+
+## Secondo passaggio — occhi e volti
+- Aggiunto un anello limbare sottile attorno all'iride, per migliorare la leggibilità degli occhi a distanza.
+- Aumentata leggermente la risoluzione geometrica dell'iride e della pupilla.
+- Riutilizzati i materiali condivisi della cache del personaggio per iride e pupilla, evitando materiali duplicati per ogni occhio.
+- Intervento geometrico leggero: nessuna texture, shader o dipendenza aggiuntiva.
+
+## Stato verifiche del secondo passaggio
+- Commit: `2b637d915199e68662e69365967408c37453ca56`.
+- CI avviata sul commit; esito da registrare dopo il completamento.
+- Screenshot automatici da controllare; nessuna verifica su dispositivo fisico ancora eseguita.
+
+## Terzo passaggio — anatomia del corpo (13/12/2026)
+
+L'obiettivo di questa iterazione è intervenire sulla silhouette completa, non soltanto sul volto.
+
+- Aumentata la risoluzione radiale del busto per una superficie più continua.
+- Resa più discreta e integrata la modellazione del petto sotto la maglia, evitando due volumi sferici troppo evidenti.
+- Sostituiti i segmenti cilindrici/capsulari principali di braccia e gambe con profili rastremati: maggiore volume presso spalle, cosce e polpacci e riduzione graduale verso gomiti, ginocchia e polsi.
+- Aggiunte quattro dita separate per mano, mantenute nello stesso gruppo di animazione per non aumentare la complessità del rig.
+- Nessuna nuova dipendenza o texture; geometrie procedurali a basso costo.
+
+### Verifiche
+- Commit anatomia: `73802374992b5006dbcaecb9e4a72c5e4a85822d`.
+- Commit mani: `51ea5d7512e84caaede7de1a12ac690b6ccd086b`.
+- CI avviata su entrambi i commit; registrare come riferimento l'esito del commit più recente.
+- Necessaria revisione visiva degli screenshot desktop/mobile per controllare raccordi a spalle, gomiti, ginocchia, mani e scarpe.
+- Nessun test su telefono fisico ancora eseguito.
+
+## Quarto passaggio — dettaglio delle chiome (13/12/2026)
+
+- Aggiunte cinque sottili ciocche curve in rilievo sulla calotta per dare direzione e profondità alla chioma, con una variazione cromatica molto contenuta rispetto al colore base.
+- Il dettaglio è escluso dallo stile afro, per non alterarne la texture caratteristica.
+- Le curve usano geometrie leggere e materiale condiviso tramite cache; non sono state introdotte texture o dipendenze.
+- Da verificare visivamente con viste frontale/laterale/posteriore e durante il movimento della testa.
+
+## Quinto passaggio — lifecycle dell'anteprima 3D
+
+- `DollPreview` ora usa `disposeDoll` quando sostituisce o smonta il personaggio.
+- La pulizia libera geometrie e risorse locali (incluso l'eventuale volto fotografico) senza distruggere materiali condivisi dalla cache.
+- Questo evita accumulo di risorse WebGL durante la personalizzazione ripetuta dell'avatar.
+- Verifica automatica richiesta: typecheck, test e build; controllo visivo della preview ancora da effettuare.
+
+
+## Aggiornamento lifecycle anteprima — 13/12/2026
+
+- La chiusura dell'anteprima ora rimuove e smonta il rig con `disposeDoll`, che libera le geometrie della bambola e le risorse non condivise.
+- Le risorse locali del pavimento (geometria e materiale) vengono liberate esplicitamente; evitata la seconda dispose generica di tutte le geometrie della scena.
+- Svuotate le render list del renderer prima del dispose.
+- Verifica automatica richiesta: typecheck, test, build e smoke browser. Non equivale a prova su smartphone fisico.

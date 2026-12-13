@@ -5,7 +5,7 @@ import type { DollConfig, HairStyle } from "./types";
 const matCache = new Map<string, THREE.MeshStandardMaterial>();
 function mat(color: string, opts: { flat?: boolean; rough?: number; metal?: number } = {}) {
   // stile cartoon/umano: shading liscio ovunque (niente faccettature low-poly)
-  const key = `${color}|${opts.flat ? 1 : 0}|${opts.rough ?? 0.85}|${opts.metal ?? 0}`;
+  const key = `${color}|${opts.flat ? 1 : 0}|${opts.rough ?? 0.78}|${opts.metal ?? 0}`;
   let m = matCache.get(key);
   if (!m) {
     m = new THREE.MeshStandardMaterial({
@@ -94,6 +94,13 @@ export interface DollRig {
 
 const V2 = (r: number, y: number) => new THREE.Vector2(r, y);
 
+// Profilo anatomico semplice per segmenti articolati: più volume vicino
+// alle inserzioni muscolari e rastremazione progressiva verso gomiti/ginocchia.
+function taperedLimbGeometry(length: number, radius: number, profile: readonly [number, number][]): THREE.LatheGeometry {
+  const points = profile.map(([along, width]) => V2(radius * width, (along - 0.5) * length));
+  return new THREE.LatheGeometry(points, 18);
+}
+
 function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Group; top: number; bottom: number; shoulderW: number } {
   const L = 0.5 * b.height; // lunghezza torso
   const hipsR = 0.139 * b.hips;
@@ -115,7 +122,7 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
     V2(shoulderR * 0.55, L + 0.015),
     V2(0.05, L + 0.03),
   ];
-  const geo = new THREE.LatheGeometry(pts, 22);
+  const geo = new THREE.LatheGeometry(pts, 40);
   const torsoMesh = new THREE.Mesh(geo, mat(cfg.outfit.jersey, { flat: true }));
   torsoMesh.castShadow = true;
 
@@ -124,11 +131,11 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   const busts: THREE.Mesh[] = [];
   for (const s of [-1, 1]) {
     const bust = new THREE.Mesh(
-      new THREE.SphereGeometry(chestR * 0.28, 14, 10),
+      new THREE.SphereGeometry(chestR * 0.22, 18, 12),
       mat(cfg.outfit.jersey, { flat: true }),
     );
-    bust.scale.set(1.1, 0.9, 0.6);
-    bust.position.set(s * chestR * 0.38, 0.72 * L, chestR * 0.885);
+    bust.scale.set(1.18, 0.88, 0.42);
+    bust.position.set(s * chestR * 0.4, 0.72 * L, chestR * 0.82);
     bust.castShadow = true;
     busts.push(bust);
   }
@@ -265,7 +272,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   g.add(deltoid);
 
   const upperMesh = new THREE.Mesh(
-    new THREE.CapsuleGeometry(upperR, upper - upperR * 2, 5, 14),
+    taperedLimbGeometry(upper, upperR, [[0, 0.68], [0.12, 0.86], [0.34, 1.02], [0.62, 1.08], [0.86, 0.9], [1, 0.72]]),
     mat(cfg.skin, { flat: true }),
   );
   upperMesh.position.y = -upper / 2;
@@ -290,7 +297,7 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   elbow.add(elbowBall);
 
   const lowerMesh = new THREE.Mesh(
-    new THREE.CapsuleGeometry(upperR * 0.95, lower - upperR * 2, 5, 14),
+    taperedLimbGeometry(lower, upperR * 0.95, [[0, 0.64], [0.14, 0.78], [0.42, 0.92], [0.68, 0.96], [0.88, 0.78], [1, 0.58]]),
     mat(cfg.skin, { flat: true }),
   );
   lowerMesh.position.y = -lower / 2;
@@ -314,7 +321,22 @@ function buildArm(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, shoulder
   thumb.rotation.z = side * 0.55;
   thumb.position.set(-side * upperR * 0.62, -upperR * 0.28, upperR * 0.34);
   thumb.castShadow = true;
-  hand.add(palm, thumb);
+  // Quattro dita separate, corte e leggermente sfalsate: la mano non è più
+  // una semplice muffola e resta economica da animare come un unico gruppo.
+  const fingers: THREE.Mesh[] = [];
+  for (let i = 0; i < 4; i++) {
+    const spread = (i - 1.5) * upperR * 0.34;
+    const fingerLength = upperR * (0.72 - Math.abs(i - 1.5) * 0.08);
+    const finger = new THREE.Mesh(
+      new THREE.CapsuleGeometry(upperR * 0.145, fingerLength, 4, 8),
+      mat(cfg.skin, { flat: true }),
+    );
+    finger.position.set(spread, -upperR * (1.08 + (i === 1 || i === 2 ? 0.06 : 0)), upperR * 0.36);
+    finger.rotation.z = (i - 1.5) * 0.035;
+    finger.castShadow = true;
+    fingers.push(finger);
+  }
+  hand.add(palm, thumb, ...fingers);
 
   // sfera del polso: raccordo avambraccio-mano
   const wristBall = new THREE.Mesh(
@@ -358,7 +380,7 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
   hipCap.castShadow = true;
   g.add(hipCap);
 
-  const thighMesh = new THREE.Mesh(new THREE.CapsuleGeometry(r, thigh - r, 5, 14), mat(cfg.skin, { flat: true }));
+  const thighMesh = new THREE.Mesh(taperedLimbGeometry(thigh, r, [[0, 0.68], [0.12, 0.9], [0.34, 1.12], [0.62, 1.08], [0.84, 0.88], [1, 0.7]]), mat(cfg.skin, { flat: true }));
   thighMesh.position.y = -thigh / 2;
   thighMesh.castShadow = true;
 
@@ -385,7 +407,7 @@ function buildLeg(cfg: DollConfig, b: DollConfig["body"], side: 1 | -1, hipX: nu
   kneeBall.castShadow = true;
   knee.add(kneeBall);
 
-  const shinMesh = new THREE.Mesh(new THREE.CapsuleGeometry(r * 0.95, shin - r, 5, 14), mat(cfg.skin, { flat: true }));
+  const shinMesh = new THREE.Mesh(taperedLimbGeometry(shin, r * 0.95, [[0, 0.62], [0.12, 0.78], [0.34, 0.98], [0.56, 1.12], [0.78, 0.92], [1, 0.68]]), mat(cfg.skin, { flat: true }));
   shinMesh.position.y = -shin / 2;
   shinMesh.castShadow = true;
 
@@ -528,18 +550,28 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
 
     const sclera = new THREE.Mesh(new THREE.SphereGeometry(eyeR, 12, 9), mat("#ffffff"));
     const iris = new THREE.Mesh(
-      new THREE.SphereGeometry(eyeR * 0.72, 12, 9),
-      new THREE.MeshStandardMaterial({ color: new THREE.Color(cfg.face.eyeColor), roughness: 0.4 }),
+      new THREE.SphereGeometry(eyeR * 0.72, 16, 12),
+      mat(cfg.face.eyeColor, { rough: 0.34 }),
     );
     iris.position.z = eyeR * 0.45;
     iris.scale.z = 0.4;
-    const pupil = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.34, 10, 8), mat("#1c1410"));
+
+    // Anello limbare: definisce il contorno dell'iride e rende gli occhi
+    // leggibili anche a distanza, senza ricorrere a texture o shader costosi.
+    const irisRim = new THREE.Mesh(
+      new THREE.TorusGeometry(eyeR * 0.66, eyeR * 0.065, 7, 24),
+      mat("#30231f", { rough: 0.62 }),
+    );
+    irisRim.position.z = eyeR * 0.48;
+    irisRim.scale.y = 0.92;
+
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.34, 12, 10), mat("#17110f"));
     pupil.position.z = eyeR * 0.68;
     pupil.scale.z = 0.4;
     const hi = new THREE.Mesh(new THREE.SphereGeometry(eyeR * 0.18, 8, 6), mat("#ffffff"));
     hi.position.set(-eyeR * 0.24, eyeR * 0.26, eyeR * 0.8);
 
-    eye.add(sclera, iris, pupil, hi);
+    eye.add(sclera, iris, irisRim, pupil, hi);
     if (cfg.face.eyes === "luminosi") {
       const hi2 = hi.clone();
       hi2.position.set(eyeR * 0.3, -eyeR * 0.1, eyeR * 0.82);
@@ -675,6 +707,29 @@ function addHair(g: THREE.Group, style: HairStyle, color: string, headR: number)
   scalp.rotation.x = -0.4;
   scalp.castShadow = true;
   g.add(scalp);
+
+  // Ciocche scolpite sulla calotta: sottili curve in rilievo che seguono
+  // il volume del cranio e danno direzione alla chioma senza texture pesanti.
+  const strandColor = new THREE.Color(color).lerp(new THREE.Color("#ffffff"), 0.13);
+  const strandMat = mat("#" + strandColor.getHexString(), { rough: 0.72 });
+  if (style !== "afro") {
+    const strandOffsets = [-0.62, -0.34, 0, 0.34, 0.62];
+    for (const offset of strandOffsets) {
+      const x = offset * headR;
+      const curve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(x * 0.72, headR * 0.69, headR * 0.73),
+        new THREE.Vector3(x * 0.92, headR * 0.91, headR * 0.48),
+        new THREE.Vector3(x, headR * 1.035, headR * 0.02),
+        new THREE.Vector3(x * 0.72, headR * 0.83, -headR * 0.48),
+      ]);
+      const strand = new THREE.Mesh(
+        new THREE.TubeGeometry(curve, 10, headR * 0.018, 5, false),
+        strandMat,
+      );
+      strand.castShadow = true;
+      g.add(strand);
+    }
+  }
 
   // frangia a tre ciocche: separate e spazzate ai lati
   const fringe = new THREE.Group();
