@@ -48,6 +48,9 @@ export function stepBall(ball: BallState, dt: number, onEvent: (e: BallEvent) =>
   const prevZ = p.z;
   const prevY = p.y;
   p.addScaledVector(v, dt);
+  const nextX = p.x;
+  const nextY = p.y;
+  const nextZ = p.z;
 
   const events: BallEvent[] = [];
 
@@ -96,10 +99,10 @@ export function stepBall(ball: BallState, dt: number, onEvent: (e: BallEvent) =>
     // del pavimento, non la posizione finale del frame: con velocità elevate
     // la differenza può cambiare una chiamata dentro/fuori vicino alle righe.
     const impactT = prevY > PHYS.ballRadius
-      ? Math.max(0, Math.min(1, (prevY - PHYS.ballRadius) / (prevY - p.y)))
+      ? Math.max(0, Math.min(1, (prevY - PHYS.ballRadius) / (prevY - nextY)))
       : 1;
-    const impactX = prevX + (p.x - prevX) * impactT;
-    const impactZ = prevZ + (p.z - prevZ) * impactT;
+    const impactX = prevX + (nextX - prevX) * impactT;
+    const impactZ = prevZ + (nextZ - prevZ) * impactT;
     const insideCourt =
       Math.abs(impactX) <= COURT.halfWidth + 0.05 && Math.abs(impactZ) <= COURT.halfLength + 0.05;
     const side: 1 | -1 = impactZ >= 0 ? 1 : -1;
