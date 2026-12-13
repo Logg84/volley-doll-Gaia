@@ -1243,7 +1243,10 @@ export class DollAnimator {
   }
 }
 
+const disposedRigs = new WeakSet<DollRig>();
+
 export function disposeDoll(rig: DollRig) {
+  disposedRigs.add(rig);
   // Il volto fotografico possiede un materiale/texture dedicati: ripristina
   // prima il materiale condiviso e libera la risorsa temporanea.
   clearPhotoFace(rig);
@@ -1287,6 +1290,7 @@ const FACE_RY = 112; // semi-asse verticale
 const photoRigs = new WeakSet<DollRig>();
 
 export function applyPhotoFace(rig: DollRig, dataUrl: string): Promise<void> {
+  if (disposedRigs.has(rig)) return Promise.reject(new Error("bambola già smontata"));
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
