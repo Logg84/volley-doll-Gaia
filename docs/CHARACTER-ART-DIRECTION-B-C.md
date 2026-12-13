@@ -78,3 +78,11 @@ La prima iterazione B+C su `main` è stata estesa in un branch dedicato:
 - mantenuti rig e animazioni esistenti, palette personalizzabile e costo geometrico contenuto.
 
 Questa è una fase di modellazione procedurale, non ancora l'approvazione visiva finale. La verifica decisiva richiede screenshot aggiornati e confronto con la reference approvata. Non estendere il design all'intero roster finché il personaggio campione non supera il controllo visivo.
+
+
+### Second pass di rifinitura del campione
+- Cranio con mandibola più stretta e fronte leggermente rastremata, deformando la geometria sferica e conservando le UV per il foto-volto.
+- Geometria radiale degli arti aumentata da 18 a 24 segmenti per una silhouette più continua.
+- Palpebra inferiore sottile e curva, in aggiunta alla palpebra superiore.
+- Piping del colletto e bordino manica per una divisa più rifinita.
+- Le geometrie aggiuntive sono create nel rig del personaggio e liberate da `disposeDoll`.
