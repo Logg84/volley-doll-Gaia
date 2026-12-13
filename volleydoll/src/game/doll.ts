@@ -619,7 +619,18 @@ function buildHead(cfg: DollConfig, neckBaseY: number): { group: THREE.Group; fa
       new THREE.TubeGeometry(lidCurve, 14, eyeR * 0.075, 6, false),
       mat("#5b4035", { rough: 0.82 }),
     );
-    eye.add(sclera, iris, irisRim, pupil, hi, upperLid);
+    const lowerLidCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-eyeR * 0.84, -eyeR * 0.02, eyeR * 0.22),
+      new THREE.Vector3(-eyeR * 0.42, -eyeR * 0.38, eyeR * 0.25),
+      new THREE.Vector3(0, -eyeR * 0.46, eyeR * 0.26),
+      new THREE.Vector3(eyeR * 0.48, -eyeR * 0.34, eyeR * 0.24),
+      new THREE.Vector3(eyeR * 0.84, -eyeR * 0.01, eyeR * 0.2),
+    ]);
+    const lowerLid = new THREE.Mesh(
+      new THREE.TubeGeometry(lowerLidCurve, 12, eyeR * 0.035, 5, false),
+      mat("#9a7062", { rough: 0.9 }),
+    );
+    eye.add(sclera, iris, irisRim, pupil, hi, upperLid, lowerLid);
     if (cfg.face.eyes === "luminosi") {
       const hi2 = hi.clone();
       hi2.position.set(eyeR * 0.3, -eyeR * 0.1, eyeR * 0.82);
