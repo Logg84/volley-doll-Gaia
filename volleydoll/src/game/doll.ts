@@ -228,11 +228,11 @@ function buildTorso(b: DollConfig["body"], cfg: DollConfig): { group: THREE.Grou
   // spalle fisse della maglia: coprono l'attacco delle braccia in ogni posa
   for (const s of [-1, 1]) {
     const pad = new THREE.Mesh(
-      new THREE.SphereGeometry(shoulderR * 0.56, 14, 10),
+      new THREE.SphereGeometry(shoulderR * 0.42, 18, 12),
       mat(cfg.outfit.jersey, { flat: true }),
     );
-    pad.scale.set(1.18, 0.9, 1.08);
-    pad.position.set(s * (shoulderR - 0.012), 0.92 * L, 0);
+    pad.scale.set(1.22, 0.58, 0.98);
+    pad.position.set(s * (shoulderR - 0.01), 0.91 * L, 0);
     pad.castShadow = true;
     g.add(pad);
   }
