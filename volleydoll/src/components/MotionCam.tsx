@@ -142,6 +142,17 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
       return;
     }
     streamRef.current = stream;
+    // Se il sistema operativo revoca la camera (permesso, app concorrente,
+    // chiusura del sensore), rilascia subito ogni input: non lasciare una
+    // direzione o un'azione virtuale bloccata durante il tracking perso.
+    for (const track of stream.getVideoTracks()) {
+      track.addEventListener("ended", () => {
+        if (deadRef.current) return;
+        releaseAll();
+        gesturesRef.current.clearPose();
+        setCamError("La fotocamera si è interrotta. Premi Riprova per riattivarla.");
+      }, { once: true });
+    }
     const v = videoRef.current;
     if (!v) return;
     v.srcObject = stream;
@@ -228,6 +239,9 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
       stopCamera(streamRef.current);
       streamRef.current = null;
       releaseAll();
+      gesturesRef.current.clearPose();
+      for (const timer of Object.values(relTimers.current)) clearTimeout(timer);
+      relTimers.current = {};
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
