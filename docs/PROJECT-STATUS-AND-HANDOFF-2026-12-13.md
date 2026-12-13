@@ -141,3 +141,5 @@ Questa sezione prevale sulle precedenti note storiche che descrivevano PR #1–#
 - La vetrina 3D del menu viene ora nascosta mentre si personalizza il personaggio: prima interferiva visivamente con il modello campione e rendeva gli screenshot del camerino poco leggibili.
 - Il componente `MenuBackground` smonta il proprio rig con `disposeDoll` e libera separatamente le risorse locali del palco; anche la ricostruzione della bambola in seguito a modifiche configurazione usa il cleanup centralizzato.
 - Lo screenshot E2E del Camerino ora mostra solo il personaggio che si sta valutando.
+
+- Ingrandita moderatamente l'inquadratura della preview del Camerino (camera da 4,05 a 3,45 unità) per rendere il personaggio più leggibile e facilitare il controllo dei dettagli sullo schermo.
