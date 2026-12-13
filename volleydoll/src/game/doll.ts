@@ -833,6 +833,20 @@ function addHair(g: THREE.Group, style: HairStyle, color: string, headR: number)
     tip.position.set(0, -(n - 1) * r * 1.02 - r * 0.7, -((n - 1) * (n - 1)) * r * 0.06);
     tip.castShadow = true;
     grp.add(tip);
+
+    // Riflesso longitudinale continuo: rende la coda una ciocca scolpita,
+    // anziché una sequenza di sfere, mantenendo pochi poligoni.
+    const tailCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-r * 0.1, r * 0.12, r * 0.72),
+      new THREE.Vector3(r * 0.08, -r * 1.4, r * 0.7),
+      new THREE.Vector3(-r * 0.06, -r * 3.2, r * 0.45),
+      new THREE.Vector3(r * 0.02, -(n - 1) * r * 1.02 - r * 0.6, r * 0.12),
+    ]);
+    const tailHighlight = new THREE.Mesh(
+      new THREE.TubeGeometry(tailCurve, 18, r * 0.055, 5, false),
+      strandMat,
+    );
+    grp.add(tailHighlight);
     grp.position.set(x, y, z);
     return grp;
   };
