@@ -102,3 +102,15 @@ Correzioni applicate nel branch:
 - prossimo criterio di accettazione: screenshot frontale e tre-quarti devono mostrare chiaramente entrambi gli occhi, iridi, palpebre, sopracciglia, naso e bocca; poi confronto del volto con reference B+C.
 
 Questa correzione è stata motivata da ispezione effettiva degli screenshot browser. Il personaggio campione resta in iterazione e non va ancora esteso a tutto il roster.
+
+
+## Revisione strutturale successiva — 13/12/2026
+
+La nuova passata interviene sulla continuità delle forme, non sull'aggiunta di dettagli:
+- torace e maglia sono ora un unico volume profilato e interpolato; rimossi i due volumi sferici sovrapposti che producevano l'effetto di parti separate;
+- profondità del busto interpolata senza cambi di sezione a gradino;
+- mandibola, mento e zigomi sono integrati nella deformazione della mesh del cranio; rimossi i volumi sferici separati che generavano giunzioni visibili;
+- mantenute UV e mesh cranica compatibili con la funzione foto-volto;
+- preview frontale stabile e rotazione manuale tramite trascinamento.
+
+Questa passata deve ancora essere validata con nuovi screenshot browser e controllo visivo frontale/tre-quarti/in partita. Non equivale all'approvazione finale B+C.
