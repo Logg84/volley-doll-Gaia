@@ -207,8 +207,19 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
     };
     rafRef.current = requestAnimationFrame(loop);
 
+    const releaseWhenHidden = () => {
+      if (document.visibilityState === "hidden") {
+        releaseAll();
+        gesturesRef.current.clearPose();
+      }
+    };
+    window.addEventListener("blur", releaseAll);
+    document.addEventListener("visibilitychange", releaseWhenHidden);
+
     return () => {
       deadRef.current = true;
+      window.removeEventListener("blur", releaseAll);
+      document.removeEventListener("visibilitychange", releaseWhenHidden);
       cancelAnimationFrame(rafRef.current);
       stopCamera(streamRef.current);
       streamRef.current = null;
