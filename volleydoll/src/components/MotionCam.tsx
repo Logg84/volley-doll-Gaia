@@ -213,12 +213,16 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
         gesturesRef.current.clearPose();
       }
     };
-    window.addEventListener("blur", releaseAll);
+    const releaseOnBlur = () => {
+      releaseAll();
+      gesturesRef.current.clearPose();
+    };
+    window.addEventListener("blur", releaseOnBlur);
     document.addEventListener("visibilitychange", releaseWhenHidden);
 
     return () => {
       deadRef.current = true;
-      window.removeEventListener("blur", releaseAll);
+      window.removeEventListener("blur", releaseOnBlur);
       document.removeEventListener("visibilitychange", releaseWhenHidden);
       cancelAnimationFrame(rafRef.current);
       stopCamera(streamRef.current);
