@@ -2,7 +2,7 @@
 // ============ Anteprima 3D della bambola (trascinabile) ============
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
-import { buildDoll, applyPhotoFace, hasPhotoFace, clearPhotoFace } from "@/game/doll";
+import { buildDoll, disposeDoll, applyPhotoFace, hasPhotoFace, clearPhotoFace } from "@/game/doll";
 import type { DollConfig } from "@/game/types";
 
 export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: string | null }) {
@@ -117,8 +117,11 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
       scene.traverse((o) => {
         if (o instanceof THREE.Mesh) o.geometry.dispose();
       });
+      if (rigRef.current) {
+        disposeDoll(rigRef.current);
+        rigRef.current = null;
+      }
       sceneRef.current = null;
-      rigRef.current = null;
     };
   }, []);
 
@@ -127,9 +130,7 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
     if (!scene) return;
     if (rigRef.current) {
       scene.remove(rigRef.current.root);
-      rigRef.current.root.traverse((o) => {
-        if (o instanceof THREE.Mesh) o.geometry.dispose();
-      });
+      disposeDoll(rigRef.current);
     }
     const rig = buildDoll(cfg);
     scene.add(rig.root);
