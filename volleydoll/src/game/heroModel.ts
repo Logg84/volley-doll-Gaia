@@ -15,6 +15,14 @@ type HeroBinding = {
 };
 
 const bindings = new WeakMap<DollRig, HeroBinding>();
+type HeroLoadStatus = { requested: number; loaded: number; failed: number; errors: string[] };
+declare global {
+  interface Window { __vdHeroModelStatus?: HeroLoadStatus }
+}
+const heroLoadStatus: HeroLoadStatus = { requested: 0, loaded: 0, failed: 0, errors: [] };
+function publishHeroStatus() {
+  if (typeof window !== "undefined") window.__vdHeroModelStatus = { ...heroLoadStatus, errors: [...heroLoadStatus.errors] };
+}
 let modelPromise: Promise<THREE.Group> | null = null;
 
 function loadSource(): Promise<THREE.Group> {
@@ -37,6 +45,8 @@ function loadSource(): Promise<THREE.Group> {
 /** Carica il modello umanoide una sola volta e crea un clone skinnato per atleta. */
 export async function attachHeroModel(rig: DollRig): Promise<void> {
   if (bindings.has(rig)) return;
+  heroLoadStatus.requested += 1;
+  publishHeroStatus();
   try {
     const source = await loadSource();
     const model = clone(source) as THREE.Group;
@@ -73,7 +83,12 @@ export async function attachHeroModel(rig: DollRig): Promise<void> {
     rig.root.add(model);
     rig.visual.visible = false;
     bindings.set(rig, { root: model, bones, rest });
+    heroLoadStatus.loaded += 1;
+    publishHeroStatus();
   } catch (error) {
+    heroLoadStatus.failed += 1;
+    heroLoadStatus.errors.push(error instanceof Error ? error.message : String(error));
+    publishHeroStatus();
     console.error("[VolleyDolls] MPFB hero load failed; using procedural doll.", error);
   }
 }
