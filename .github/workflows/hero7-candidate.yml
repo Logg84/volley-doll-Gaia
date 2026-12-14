@@ -1,0 +1,59 @@
+name: Build approved Hero 7 candidate
+
+on:
+  push:
+    branches:
+      - "feat/volleydolls-number7-hero"
+    paths:
+      - "character-studio/blender/build_hero7.py"
+      - ".github/workflows/hero7-candidate.yml"
+  pull_request:
+    paths:
+      - "character-studio/blender/build_hero7.py"
+      - ".github/workflows/hero7-candidate.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Blender 4.2.0
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl xz-utils libxi6 libxrender1 libxfixes3 libxkbcommon0 libsm6 libgl1 libxxf86vm1 libxrandr2 libxinerama1 libxcursor1 libxcomposite1 libxdamage1 libxext6 libx11-6 libxss1 libxtst6 libwayland-client0 libdecor-0-0 libdbus-1-3 libegl1
+          curl -fL --retry 3 https://mirror.blender.org/release/Blender4.2/blender-4.2.0-linux-x64.tar.xz -o /tmp/blender.tar.xz
+          sudo tar -xJf /tmp/blender.tar.xz -C /opt
+          echo "/opt/blender-4.2.0-linux-x64" >> "$GITHUB_PATH"
+          /opt/blender-4.2.0-linux-x64/blender --version
+      - name: Install pinned MPFB2
+        run: |
+          git init -q /tmp/mpfb2
+          git -C /tmp/mpfb2 fetch -q --depth 1 https://github.com/makehumancommunity/mpfb2.git 0bf1118c5918b60c6f86c7ad7f05fa3cf1012613
+          git -C /tmp/mpfb2 checkout -q FETCH_HEAD
+          mkdir -p /tmp/mpfb-package
+          /opt/blender-4.2.0-linux-x64/blender --command extension build --source-dir /tmp/mpfb2/src/mpfb --output-dir /tmp/mpfb-package
+          PACKAGE="$(find /tmp/mpfb-package -maxdepth 1 -name 'mpfb-*.zip' -print -quit)"
+          test -n "$PACKAGE"
+          /opt/blender-4.2.0-linux-x64/blender --command extension install-file -r user_default -e "$PACKAGE"
+          /opt/blender-4.2.0-linux-x64/blender --command extension list
+      - name: Generate Hero 7 GLB, BLEND and renders
+        env:
+          MPFB_SRC: /tmp/mpfb2/src
+        run: |
+          mkdir -p character-studio/output_hero7
+          /opt/blender-4.2.0-linux-x64/blender -b --python-exit-code 1 --python character-studio/blender/build_hero7.py
+          test -s character-studio/output_hero7/mpfb_candidate.glb
+          test -s character-studio/output_hero7/mpfb_candidate.blend
+          test -s character-studio/output_hero7/mpfb_candidate_front.png
+          test -s character-studio/output_hero7/mpfb_candidate_threequarter.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: volleydolls-hero7-candidate
+          path: character-studio/output_hero7/
+          if-no-files-found: warn
+          retention-days: 14
