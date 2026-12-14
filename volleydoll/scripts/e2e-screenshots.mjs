@@ -2,6 +2,8 @@ import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 
 const baseURL = process.env.BASE_URL ?? "http://127.0.0.1:3000";
+const candidateURL = new URL(baseURL);
+candidateURL.searchParams.set("hero", "candidate");
 const out = "artifacts/browser";
 await mkdir(out, { recursive: true });
 
@@ -25,7 +27,7 @@ page.on("console", (message) => {
 });
 
 try {
-  await page.goto(baseURL, { waitUntil: "networkidle", timeout: 60_000 });
+  await page.goto(candidateURL.toString(), { waitUntil: "networkidle", timeout: 60_000 });
   await page.screenshot({ path: `${out}/01-home.png`, fullPage: true });
 
   await page.getByRole("button", { name: /Partita singola/ }).click();
@@ -87,7 +89,7 @@ try {
   mobile.on("console", (message) => {
     if (message.type() === "error") errors.push(`mobile: ${message.text()}`);
   });
-  await mobile.goto(baseURL, { waitUntil: "networkidle", timeout: 60_000 });
+  await mobile.goto(candidateURL.toString(), { waitUntil: "networkidle", timeout: 60_000 });
   await mobile.screenshot({ path: `${out}/05-mobile-home.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
   await mobile.getByRole("button", { name: /Partita singola/ }).click();
   await mobile.getByRole("button", { name: /Inizia la partita/ }).click();
