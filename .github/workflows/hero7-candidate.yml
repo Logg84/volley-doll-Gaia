@@ -13,7 +13,7 @@ on:
       - ".github/workflows/hero7-candidate.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -50,6 +50,19 @@ jobs:
           test -s character-studio/output_hero7/mpfb_candidate.blend
           test -s character-studio/output_hero7/mpfb_candidate_front.png
           test -s character-studio/output_hero7/mpfb_candidate_threequarter.png
+      - name: Publish candidate GLB to isolated game preview branch
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          install -D character-studio/output_hero7/mpfb_candidate.glb volleydoll/public/models/hero-candidate.glb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add volleydoll/public/models/hero-candidate.glb
+          if ! git diff --cached --quiet; then
+            git commit -m "build: publish Hero 7 candidate GLB for isolated preview"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
