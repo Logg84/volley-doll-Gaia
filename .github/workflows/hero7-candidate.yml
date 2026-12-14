@@ -57,6 +57,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # Rebase publication on the latest branch tip so parallel CI runs cannot
+          # overwrite or reject a newer commit. The candidate is already present
+          # on the branch after the first successful publication.
+          git fetch origin "${GITHUB_REF_NAME}"
+          git reset --hard FETCH_HEAD
           install -D character-studio/output_hero7/mpfb_candidate.glb volleydoll/public/models/hero-candidate.glb
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
