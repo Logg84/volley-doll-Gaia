@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import type { DollConfig, HairStyle } from "./types";
 import { HAIR_COLORS, SKIN_TONES } from "./constants";
+import { defaultDoll } from "./names";
 
 const HAIR_PARTS: Record<HairStyle, string[]> = {
   "coda-alta": ["Cap", "Fringe", "coda-alta"],
@@ -73,20 +74,23 @@ function paint(cfg: DollConfig): Record<string, THREE.Color | undefined> {
     palette.VD_HairDark = color(cfg.hair.color).multiplyScalar(0.62);
     palette.VD_HairLight = color(cfg.hair.color).lerp(color("#ffffff"), 0.08);
   }
-  if (!champion) {
-    Object.assign(palette, {
-      VD_Jersey: color(outfit.jersey),
-      VD_Azure: color(outfit.jerseyAccent),
-      VD_Coral: color(outfit.jerseyAccent),
-      VD_Shorts: color(outfit.shorts),
-      VD_Waist: color(outfit.shorts).multiplyScalar(0.75),
-      VD_Sock: color(outfit.socksColor),
-      VD_Pad: color(outfit.kneePadsColor),
-      VD_ShoeAccent: color(outfit.shoes),
-      VD_ShoeSole: color(outfit.shoes),
-      VD_Tie: color(outfit.headbandColor),
-    });
-  }
+  // Con la maglia di partenza restano i colori del campione, ma ogni scelta
+  // fatta nel Camerino sugli altri capi va comunque applicata.
+  const initial = defaultDoll().outfit;
+  const chosen = (value: string, fallback: string, factor = 1) =>
+    !champion || value !== fallback ? color(value).multiplyScalar(factor) : undefined;
+  Object.assign(palette, {
+    VD_Jersey: champion ? undefined : color(outfit.jersey),
+    VD_Azure: chosen(outfit.jerseyAccent, initial.jerseyAccent),
+    VD_Coral: chosen(outfit.jerseyAccent, initial.jerseyAccent),
+    VD_Shorts: chosen(outfit.shorts, initial.shorts),
+    VD_Waist: chosen(outfit.shorts, initial.shorts, 0.75),
+    VD_Sock: chosen(outfit.socksColor, initial.socksColor),
+    VD_Pad: chosen(outfit.kneePadsColor, initial.kneePadsColor),
+    VD_ShoeAccent: chosen(outfit.shoes, initial.shoes),
+    VD_ShoeSole: chosen(outfit.shoes, initial.shoes),
+    VD_Tie: chosen(outfit.headbandColor, initial.headbandColor),
+  });
   return palette;
 }
 
