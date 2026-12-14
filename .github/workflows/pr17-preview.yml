@@ -1,0 +1,57 @@
+name: VolleyDolls PR17 Preview
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: volleydolls-pr17-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.number == 17
+    runs-on: ubuntu-latest
+    environment:
+      name: pr-17-preview
+      url: https://pr-17.volleydolls-pr17.pages.dev
+    defaults:
+      run:
+        working-directory: volleydoll
+    steps:
+      - name: Checkout PR17
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: volleydoll/package-lock.json
+      - name: Install dependencies
+        run: npm ci
+      - name: Build static mobile preview
+        run: npm run typecheck && npm test && NEXT_EXPORT=1 npm run build
+      - name: Configure Cloudflare Pages project
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Add CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID in repository Actions secrets to publish the preview."
+            exit 1
+          fi
+          npx --yes wrangler@4 pages project list | grep -q 'volleydolls-pr17' || \
+            npx --yes wrangler@4 pages project create volleydolls-pr17 --production-branch main
+      - name: Deploy PR17 preview
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          npx --yes wrangler@4 pages deploy out --project-name=volleydolls-pr17 --branch=pr-17 --commit-hash="$GITHUB_SHA" --commit-message="PR17 mobile preview"

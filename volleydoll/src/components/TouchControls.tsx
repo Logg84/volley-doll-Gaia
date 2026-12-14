@@ -126,6 +126,9 @@ export default function TouchControls({ input, serveMode }: { input: InputSystem
             BATTUTA (tieni premuto)
           </button>
         )}
+        <button className="act-btn jump" {...tapBtn("jump")}>
+          SALTO
+        </button>
         <button className="act-btn spike" {...tapBtn("schiacciata")}>
           SCHIACCIATA
         </button>
