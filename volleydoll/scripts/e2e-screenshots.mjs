@@ -73,6 +73,9 @@ try {
   await page.screenshot({ path: `${out}/03-match-2v2.png`, fullPage: true });
   await page.screenshot({ path: `${out}/04-match-2v2-viewport.png` });
 
+  // La partita desktop va chiusa: senza GPU toglie tutta la CPU alla pagina mobile.
+  await page.close();
+
   // Smoke test responsive su smartphone: menu, avvio partita e canvas.
   const mobile = await browser.newPage({
     viewport: { width: 390, height: 844 },

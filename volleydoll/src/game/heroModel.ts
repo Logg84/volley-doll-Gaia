@@ -77,8 +77,10 @@ export async function attachHeroModel(rig: DollRig, cfg?: DollConfig): Promise<v
     const source = await loadSource();
     const model = clone(source) as THREE.Group;
     model.name = "VolleyDolls_MPFB_Hero";
-    // Il candidato contiene tutte le acconciature: tengo solo quelle di questa atleta.
-    if (cfg) pruneHair(model, cfg);
+    // Solo il modello roster e personalizzabile: quello in produzione resta com'e.
+    const roster = model.getObjectByName("VD_Number") ? cfg : undefined;
+    // Il roster contiene tutte le acconciature: tengo solo quelle di questa atleta.
+    if (roster) pruneHair(model, roster);
     model.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         object.castShadow = true;
@@ -93,7 +95,7 @@ export async function attachHeroModel(rig: DollRig, cfg?: DollConfig): Promise<v
     if (!Number.isFinite(size.y) || size.y < 1.2 || size.y > 2.4) {
       throw new Error(`Unexpected hero model height: ${size.y}`);
     }
-    if (cfg) applyRoster(model, cfg);
+    if (roster) applyRoster(model, roster);
     const center = bounds.getCenter(new THREE.Vector3());
     // stessa statura della bambola: fisica e portata restano quelle del gioco
     const scale = rig.metrics.totalHeight / size.y;
