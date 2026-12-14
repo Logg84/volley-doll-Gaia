@@ -6,8 +6,8 @@ Status: visual direction approved by the project owner on 2026-12-14. This is th
 - Adult female volleyball athlete; evolved cartoon 3D + anime 3D, polished and expressive rather than chibi.
 - Long chestnut-brown hair in a high ponytail, layered strands and natural volume.
 - Refined face, expressive eyes with restrained anime proportions, natural athletic proportions.
-- Navy volleyball kit with vivid pink side panels, white number 7 and VolleyDolls identity.
-- White forearm sleeves, white knee pads and white/pink indoor volleyball shoes.
+- Navy blue volleyball kit with azure and coral trim, white number 7.
+- Navy knee pads, white socks and white indoor volleyball shoes (azure accent, coral sole).
 - Confident, friendly, competitive personality.
 
 ## Required deliverable
@@ -16,7 +16,7 @@ A real editable Blender scene and a skinned GLB that can replace the current her
 ## Integration contract
 - Preserve the existing game rig contract and bone names required by `volleydoll/src/game/heroModel.ts`: pelvis, spine_01/02/03, head, upperarm_l/r, lowerarm_l/r, hand_l/r, thigh_l/r, calf_l/r, foot_l/r.
 - Preserve the current height normalization and root-at-feet convention.
-- Keep meshes/materials named for the existing roster system where appropriate; number 7 and the navy/pink uniform are the approved champion defaults.
+- Keep meshes/materials named for the existing roster system where appropriate; number 7 and the navy/azure/coral uniform are the approved champion defaults.
 - Keep the current in-game character as fallback. Test candidate behind an explicit preview switch; do not silently replace production.
 - Deliver GLB, editable BLEND, front/side/back/three-quarter/face renders, and a volleyball-pose deformation check.
 
