@@ -3,6 +3,7 @@
 import { useEffect, useRef } from "react";
 import * as THREE from "three";
 import { buildDoll } from "@/game/doll";
+import { attachHeroModel, syncHeroModel } from "@/game/heroModel";
 import { useGame } from "@/store";
 
 export default function MenuBackground() {
@@ -98,6 +99,7 @@ export default function MenuBackground() {
         r.head.rotation.y = Math.sin(t * 0.7) * 0.22;
         r.head.rotation.x = Math.sin(t * 1.4) * 0.03;
         r.visual.position.y = Math.sin(t * 1.6) * 0.012;
+        syncHeroModel(r);
       }
       renderer.render(scene, camera);
       raf = requestAnimationFrame(loop);
@@ -132,6 +134,7 @@ export default function MenuBackground() {
       });
     }
     const rig = buildDoll(dollCfg);
+    void attachHeroModel(rig, dollCfg);
     rig.root.position.set(0, 0, 0);
     parent.add(rig.root);
     rigRef.current = rig;
