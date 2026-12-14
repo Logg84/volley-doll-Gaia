@@ -27,3 +27,11 @@
 - Volto più semplice di un anime 3D rifinito; nessuna espressione animata.
 - Prestazioni su smartphone reale non misurate (~54k triangoli per atleta, senza LOD).
 - Il modello in produzione è ancora il vecchio candidato della PR #19; con il nuovo `heroModel.ts` anche le sue pose cambiano (non verificato visivamente).
+
+## v3 — roster (14/12/2026, candidato)
+- GLB unico (~3,4 MB): corpo, calze, ginocchiere, numero e 8 acconciature; `heroRoster.ts` applica a ogni atleta acconciatura, pelle, capelli, colori divisa, numero e statura da `DollConfig`.
+- Ombreggiatura toon (anime), occhi più grandi, colletto ripulito.
+- Luna e Mila (divisa iniziale) mantengono i colori del campione (blu navy), anche se la squadra si chiama "Stelle Rosa".
+- Non applicati: fantasie della maglia, fascia, polsini, forma del viso/occhi, proporzioni del corpo oltre la statura.
+- Superati i punti "atlete tutte identiche" della sezione precedente. Restano: mani e coda rigide, nessuna misura su smartphone (più draw call per atleta, una per materiale).
+- Render: `character-studio/previews/hero-v3/`. Scheda concept: non presente nel repository.

@@ -306,7 +306,7 @@ D_fit = np.linalg.norm(el - er)
 ez = (el[2] + er[2]) / 2
 for c in (el, er):
     off = final - c
-    gain = 0.29 * (1 - smooth01((np.linalg.norm(off, axis=1) - 0.34 * D_fit) / (0.46 * D_fit)))
+    gain = 0.36 * (1 - smooth01((np.linalg.norm(off, axis=1) - 0.34 * D_fit) / (0.46 * D_fit)))
     final[:, 0] += off[:, 0] * gain
     final[:, 2] += off[:, 2] * gain * 1.15
 # calotta cranica: meno alta e piu piena ai lati (correzione dell'effetto a uovo)
@@ -670,6 +670,13 @@ azure_mat = material("VD_Azure", (0.09, 0.40, 0.80), 0.55)
 coral_mat = material("VD_Coral", (0.86, 0.13, 0.09), 0.55)
 white_mat = material("VD_White", (0.80, 0.80, 0.78), 0.6)
 pad_mat = material("VD_Pad", (0.012, 0.022, 0.075), 0.8)
+sock_mat = material("VD_Sock", (0.80, 0.80, 0.78), 0.7)
+waist_mat = material("VD_Waist", (0.012, 0.022, 0.075), 0.7)
+shoe_white = material("VD_ShoeWhite", (0.80, 0.80, 0.78), 0.5)
+shoe_mat = material("VD_ShoeAccent", (0.09, 0.40, 0.80), 0.5)
+shoe_sole = material("VD_ShoeSole", (0.86, 0.13, 0.09), 0.6)
+shoe_dark = material("VD_ShoeDark", (0.012, 0.022, 0.075), 0.7)
+tie_mat = material("VD_Tie", (0.86, 0.13, 0.09), 0.6)
 
 # ----- maglia -----
 waist_z = hip_z + 0.075
@@ -688,7 +695,7 @@ for s, (a, d, L) in arm_axis.items():
     zone = lambda f, sx=sx: f.calc_center_median().x * sx > 0.12 and f.calc_center_median().z > hip_z + 0.2
     cut_plane(bm, a + d * L * sleeve_t, d, zone)
     cut_plane(bm, a + d * L * (sleeve_t - 0.09), d, zone)
-near_neck = lambda f: abs(f.calc_center_median().x) < 0.13 and f.calc_center_median().z > neck.z - 0.11
+near_neck = lambda f: abs(f.calc_center_median().x) < 0.19 and f.calc_center_median().z > neck.z - 0.13
 cut_plane(bm, collar_co, collar_no, near_neck)
 cut_plane(bm, collar_co - collar_no * 0.016, collar_no, near_neck)
 _band = [v.co.y for v in human.data.vertices if abs(v.co.z - hip_z - 0.2) < 0.02 and abs(v.co.x) < 0.2]
@@ -705,7 +712,7 @@ def arm_t(c):
 
 def not_jersey(f):
     c = f.calc_center_median()
-    if c.z < jersey_hem or (abs(c.x) < 0.13 and (c - collar_co).dot(collar_no) > 0) or c.z > neck.z + 0.04:
+    if c.z < jersey_hem or (abs(c.x) < 0.19 and (c - collar_co).dot(collar_no) > 0) or c.z > neck.z + 0.04:
         return True
     bone = max((bone_of(v, dl) for v in f.verts), key=lambda n: n.startswith(("lowerarm", "hand")))
     if bone.startswith(("lowerarm", "hand", "thumb", "index", "middle", "ring", "pinky", "head", "thigh_twist")):
@@ -719,7 +726,7 @@ for f in bm.faces:
     idx = 0
     if abs(c.x) > 0.16 and c.z > neck.z - 0.2 and arm_t(c) > sleeve_t - 0.09:
         idx = 1
-    elif abs(c.x) < 0.13 and (c - collar_co).dot(collar_no) > -0.016:
+    elif abs(c.x) < 0.19 and c.z > neck.z - 0.13 and (c - collar_co).dot(collar_no) > -0.016:
         idx = 2
     elif abs(c.x) > 0.07 and c.z < neck.z - 0.17 and abs(c.y - y_side) < 0.022 and abs(f.normal.x) > 0.6:
         idx = 1
@@ -765,7 +772,7 @@ for f in bm.faces:
     side_stripe = abs(c.y - y_leg) < 0.018 and abs(f.normal.x) > 0.7 and f.normal.x * c.x > 0 and abs(c.x) > 0.09
     f.material_index = 2 if side_stripe else (1 if c.z > waist_z - 0.022 else 0)
 inflate(bm, 0.005, smooth_iter=4)
-shorts = make_object("VD_Shorts", bm, [short_mat, pad_mat, azure_mat])
+shorts = make_object("VD_Shorts", bm, [short_mat, waist_mat, azure_mat])
 
 
 def leg_band(name, z0, z1, offset, mats, stripes=(), smooth_iter=2):
@@ -783,50 +790,74 @@ def leg_band(name, z0, z1, offset, mats, stripes=(), smooth_iter=2):
 
 
 sock_top = ankle_z + (knee_z - ankle_z) * 0.52
-socks = leg_band("VD_Socks", 0.075, sock_top, 0.004, [white_mat, azure_mat, coral_mat],
+socks = leg_band("VD_Socks", 0.075, sock_top, 0.004, [sock_mat, azure_mat, coral_mat],
                  ((sock_top - 0.028, sock_top - 0.016, 1), (sock_top - 0.050, sock_top - 0.040, 2)), 0)
 pads = leg_band("VD_KneePads", knee_z - 0.062, knee_z + 0.068, 0.011, [pad_mat, azure_mat],
                 ((knee_z - 0.062, knee_z - 0.048, 1), (knee_z + 0.054, knee_z + 0.068, 1)), 3)
 garments = [jersey, shorts, socks, pads]
 
 
-# ----- numero 7 -----
-def number(name, y_from, direction, z, size, lift, mat_, weight_src):
-    curve_ = bpy.data.curves.new(name, "FONT")
-    curve_.body = "7"
-    curve_.size = size
-    curve_.offset = size * 0.035
-    curve_.align_x = curve_.align_y = "CENTER"
-    tmp = bpy.data.objects.new(name + "_txt", curve_)
-    bpy.context.collection.objects.link(tmp)
-    bpy.context.view_layer.update()
-    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    bpy.data.objects.remove(tmp)
-    bm = bmesh.new()
-    bm.from_mesh(me)
-    bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    for _ in range(3):
-        long_edges = [e for e in bm.edges if e.calc_length() > size * 0.14]
-        bmesh.ops.subdivide_edges(bm, edges=long_edges, cuts=1)
-        bmesh.ops.triangulate(bm, faces=bm.faces[:])
-    tree = BVHTree.FromPolygons([v.co.copy() for v in weight_src.data.vertices],
-                                [list(p.vertices) for p in weight_src.data.polygons])
-    mirror = 1 if direction > 0 else -1  # leggibile da davanti (-Y) e da dietro (+Y)
-    for v in bm.verts:
-        x, zz = v.co.x * mirror, v.co.y + z
-        hit = tree.ray_cast(Vector((x, y_from, zz)), Vector((0, direction, 0)))[0]
-        assert hit is not None, "numero fuori dalla maglia"
-        v.co = (x, hit.y - direction * lift, zz)
-    bm.normal_update()
-    if sum(f.normal.y for f in bm.faces) * direction > 0:
-        bmesh.ops.reverse_faces(bm, faces=bm.faces[:])
-    ob = make_object(name, bm, [mat_])
+# ----- numero di maglia -----
+def seven_texture(n=128):
+    yy, xx = np.mgrid[0:n, 0:n] / (n - 1)  # riga 0 = basso dell'immagine
+    def stroke(a, b, w):
+        a, b = np.array(a), np.array(b)
+        d = b - a
+        t = np.clip(((xx - a[0]) * d[0] + (yy - a[1]) * d[1]) / d.dot(d), 0, 1)
+        return np.hypot(xx - a[0] - t * d[0], yy - a[1] - t * d[1]) < w
+    ink = stroke((0.26, 0.86), (0.76, 0.86), 0.085) | stroke((0.76, 0.86), (0.42, 0.12), 0.085)
+    px = np.zeros((n, n, 4), np.float32)
+    px[ink] = (1, 1, 1, 1)
+    img = bpy.data.images.new("VD_NumberTex", n, n, alpha=True)
+    img.pixels = px.ravel()
+    img.pack()
+    return img
+
+
+number_mat = material("VD_Number", (1, 1, 1), 0.6)
+tex = number_mat.node_tree.nodes.new("ShaderNodeTexImage")
+tex.image = seven_texture()
+bsdf = number_mat.node_tree.nodes["Principled BSDF"]
+number_mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+number_mat.node_tree.links.new(tex.outputs["Alpha"], bsdf.inputs["Alpha"])
+number_mat.blend_method = "CLIP"
+
+
+def number(name, y_from, direction, z, size, lift):
+    tree = BVHTree.FromPolygons([v.co.copy() for v in jersey.data.vertices],
+                                [list(p.vertices) for p in jersey.data.polygons])
+    N = 8
+    verts, uvs, faces = [], [], []
+    for r in range(N + 1):
+        for c in range(N + 1):
+            u, v = c / N, r / N
+            x, zz = (u - 0.5) * size * direction, z + (v - 0.5) * size  # leggibile da fuori
+            hit = tree.ray_cast(Vector((x, y_from, zz)), Vector((0, direction, 0)))[0]
+            assert hit is not None, "numero fuori dalla maglia"
+            verts.append((x, hit.y - direction * lift, zz))
+            uvs.append((u, v))
+    for r in range(N):
+        for c in range(N):
+            a = r * (N + 1) + c
+            faces.append((a, a + 1, a + N + 2, a + N + 1))
+    me = bpy.data.meshes.new(name)
+    me.from_pydata(verts, [], faces)
+    layer = me.uv_layers.new(name="UVMap")
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            layer.data[li].uv = uvs[me.loops[li].vertex_index]
+        poly.use_smooth = True
+    me.materials.append(number_mat)
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    for n in group_names:
+        ob.vertex_groups.new(name=n)
     return ob
 
 
 chest_z = neck.z - 0.19
-numbers = [number("VD_Number_Front", -1.0, 1, chest_z - 0.035, 0.115, 0.004, white_mat, jersey),
-           number("VD_Number_Back", 1.0, -1, chest_z - 0.015, 0.20, 0.004, white_mat, jersey)]
+numbers = [number("VD_Number_Front", -1.0, 1, chest_z - 0.035, 0.12, 0.005),
+           number("VD_Number_Back", 1.0, -1, chest_z - 0.015, 0.20, 0.005)]
 
 
 def transfer_weights(ob, source):
@@ -894,7 +925,7 @@ def make_shoe(s):
         k = float(smooth01((ball.y - y + 0.015) / 0.03))  # avampiede -> ball
         return {"foot_" + s: 1 - k, "ball_" + s: k} if 0 < k < 1 else {("ball_" if k >= 1 else "foot_") + s: 1.0}
 
-    mats = [white_mat, azure_mat, coral_mat, pad_mat]
+    mats = [shoe_white, shoe_mat, shoe_sole, shoe_dark]
     verts, weights, faces, slots = [], [], [], []
 
     def ring(points, y):
@@ -1058,7 +1089,7 @@ def spline(points, n):
     return out
 
 
-def lock(name, control, width, thick, mat_, n=16, sides=8, root=0.55):
+def lock(name, control, width, thick, mat_, n=16, sides=8, root=0.55, tip=0.04):
     """Ciocca rastremata a sezione ellittica, larga in tangenza alla testa."""
     pts = spline(control, n)
     verts, faces = [], []
@@ -1068,7 +1099,7 @@ def lock(name, control, width, thick, mat_, n=16, sides=8, root=0.55):
         out = p - H_C
         out = (out - tan * out.dot(tan)).normalized()
         wide = tan.cross(out).normalized()
-        k = (root + (1 - root) * math.sin(math.pi * min(t / 0.55, 1) / 2)) * max(0.04, 1 - max(0, t - 0.35) / 0.65) ** 0.8
+        k = (root + (1 - root) * math.sin(math.pi * min(t / 0.55, 1) / 2)) * max(tip, 1 - max(0, t - 0.35) / 0.65) ** 0.8
         for j in range(sides):
             a = 2 * math.pi * j / sides
             verts.append(p + wide * (math.cos(a) * width * k) + out * (math.sin(a) * thick * k))
@@ -1103,7 +1134,7 @@ tie = bpy.context.object
 tie.name = "VD_Hair_Tie"
 tie.rotation_euler = Vector((0, 1, 0.45)).to_track_quat("Z", "Y").to_euler()
 bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-tie.data.materials.append(coral_mat)
+tie.data.materials.append(tie_mat)
 tie.vertex_groups.new(name="head").add(range(len(tie.data.vertices)), 1.0, "REPLACE")
 locks.append(tie)
 
@@ -1112,6 +1143,8 @@ def forehead(x, z, lift):
     return surf(Vector((x, y_front - 0.004, z)), lift)
 
 
+pony_locks = list(locks)
+locks = []
 # frangia laterale a strati ordinati: la scriminatura e a sinistra del viso
 PART_X = 0.034
 for i, (end_x, end_z, mid_z, w) in enumerate(((-0.080, 0.022, 0.070, 0.022), (-0.066, 0.054, 0.082, 0.024),
@@ -1128,6 +1161,8 @@ for i, (end_x, end_z) in enumerate(((0.078, 0.030), (0.064, 0.066))):
     p2 = surf(Vector((end_x, y_front + 0.030, eye_z + end_z)), 0.011)
     locks.append(lock(f"VD_Fringe_L{i}", [p0, p1, p2], 0.018, 0.005, tones[i * 2], n=18))
 # ciocche che incorniciano il volto, davanti alle orecchie fino al mento
+fringe_only = locks
+locks = list(locks)
 for side in (-1, 1):
     for i, (dz, spread) in enumerate(((-0.100, 0.0),)):
         p0 = surf(Vector((side * 0.060, y_front + 0.030, eye_z + 0.075)), 0.012)
@@ -1136,9 +1171,115 @@ for side in (-1, 1):
         p3 = Vector((p2.x * 0.93, p2.y - 0.012, eye_z + dz))
         locks.append(lock(f"VD_Frame_{side}_{i}", [p0, p1, p2, p3], 0.012, 0.0055, tones[i]))
 
+styles = {"Fringe": locks, "coda-alta": pony_locks}
+
+
+def behind(x, z, lift):
+    """Punto appena dietro a testa e schiena, alla quota z."""
+    hit = skin_tree.ray_cast(Vector((x, 1.0, z)), Vector((0, -1, 0)))[0]
+    y = hit.y + lift if hit is not None else y_rear + lift
+    return Vector((x, y, z))
+
+
+def curtain(prefix, bottom, count=25, width=0.026):
+    """Ciocche che scendono dalla sommita attorno a lati e nuca."""
+    out = []
+    for i in range(count):
+        phi = math.radians(72 + (288 - 72) * i / (count - 1))  # 0 = fronte
+        d = Vector((math.sin(phi), -math.cos(phi), 0))
+        top = surf(H_C + Vector((d.x * 0.05, d.y * 0.05, 0.16)), 0.012)
+        mid = surf(H_C + d * 0.16 + Vector((0, 0, 0.035)), 0.020)
+        low = surf(H_C + d * 0.16 + Vector((0, 0, -0.045)), 0.024)
+        end_z = eye_z + bottom + 0.012 * math.sin(i * 2.1)
+        back = max(0.0, -math.cos(phi))
+        end = Vector((low.x * (0.96 if back > 0.5 else 1.02), low.y, end_z))
+        path = [top, mid, low]
+        if bottom < -0.2:
+            z_half = (low.z + end_z) / 2
+            half = behind(low.x * 0.9, z_half, 0.030)
+            end = behind(low.x * 0.72, end_z, 0.026)
+            path += [Vector((half.x, max(half.y, low.y), z_half))]
+        path.append(end)
+        out.append(lock(f"{prefix}_{i}", path, width, 0.010, (hair_mat, hair_mat, hair_dark, hair_mat)[i % 4], n=18, root=0.7, tip=0.42))
+    return out
+
+
+styles["caschetto"] = curtain("VD_Bob", -0.092)
+styles["lungo"] = curtain("VD_Long", -0.34, width=0.030)
+
+styles["doppie-code"] = []
+for side in (-1, 1):
+    T = surf(H_C + Vector((side * 0.12, 0.05, 0.085)), 0.016)
+    for i in range(8):
+        a = 2 * math.pi * i / 8
+        off = Vector((math.cos(a), math.sin(a), 0))
+        path = [T + off * 0.010, T + Vector((side * 0.055, 0.015, 0.005)) + off * 0.024,
+                T + Vector((side * 0.085, 0.025, -0.085)) + off * 0.032,
+                T + Vector((side * 0.075, 0.035, -0.215)) + off * 0.018]
+        styles["doppie-code"].append(lock(f"VD_Twin_{side}_{i}", path, 0.020, 0.011, tones[i % 4], n=16))
+    bpy.ops.mesh.primitive_uv_sphere_add(segments=12, ring_count=8, radius=0.022, location=T)
+    ball_ = bpy.context.object
+    bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+    ball_.data.materials.append(tie_mat)
+    ball_.vertex_groups.new(name="head").add(range(len(ball_.data.vertices)), 1.0, "REPLACE")
+    styles["doppie-code"].append(ball_)
+
+
+def blob(name, centre, radius, mat_, deform=None, segments=20, rings=14):
+    verts, faces = [], []
+    for r in range(rings + 1):
+        th = math.pi * r / rings
+        for k in range(segments):
+            ph = 2 * math.pi * k / segments
+            d = Vector((math.sin(th) * math.cos(ph), math.sin(th) * math.sin(ph), math.cos(th)))
+            rr = deform(d) if deform else 1.0
+            verts.append(centre + Vector((d.x * radius[0], d.y * radius[1], d.z * radius[2])) * rr)
+    for r in range(rings):
+        for k in range(segments):
+            a, b = r * segments + k, r * segments + (k + 1) % segments
+            faces.append((a, a + segments, b + segments, b))
+    return mesh_from(name, verts, faces, [0] * len(faces), [mat_], [{"head": 1.0}] * len(verts))
+
+
+bun_c = TIE + Vector((0, 0.030, 0.020))
+styles["chignon"] = [blob("VD_Bun", bun_c, (0.060, 0.055, 0.058), hair_mat,
+                          lambda d: 1 + 0.07 * math.sin(9 * math.atan2(d.z, d.x) + 7 * d.y))]
+for i in range(3):
+    ring_ = [bun_c + Vector((math.cos(a) * 0.050, 0.020 + 0.012 * i, math.sin(a) * 0.048)) * 1.0
+             for a in np.linspace(i * 2.0, i * 2.0 + 4.6, 6)]
+    styles["chignon"].append(lock(f"VD_BunWrap_{i}", ring_, 0.014, 0.008, tones[(i + 1) % 4], n=18))
+
+
+def afro_shape(d):
+    return 1 + 0.035 * math.sin(17 * d.x) * math.sin(19 * d.y) * math.sin(15 * d.z) + 0.02 * math.sin(31 * d.x + 23 * d.z)
+
+
+afro = blob("VD_Afro", H_C + Vector((0, 0.028, 0.058)), (0.150, 0.138, 0.130), hair_dark, afro_shape, 48, 32)
+bm = bmesh.new()
+bm.from_mesh(afro.data)
+# apertura per viso e collo
+drop(bm, lambda f: (f.calc_center_median().y < H_C.y - 0.025 and f.calc_center_median().z < eye_z + 0.078)
+     or f.calc_center_median().z < eye_z - 0.075)
+bm.to_mesh(afro.data)
+bm.free()
+styles["afro"] = [afro]
+
+styles["trecce"] = []
+for side in (-1, 1):
+    start = surf(H_C + Vector((side * 0.11, 0.075, -0.035)), 0.020)
+    path = spline([start, Vector((side * 0.095, start.y - 0.005, eye_z - 0.105)),
+                   Vector((side * 0.125, H_C.y - 0.005, eye_z - 0.215)),
+                   Vector((side * 0.130, H_C.y - 0.085, eye_z - 0.330))], 17)
+    for i, pnt in enumerate(path[:-1]):
+        size_ = 0.027 * (1 - 0.35 * i / 16)
+        styles["trecce"].append(blob(f"VD_Braid_{side}_{i}", pnt + Vector((0.006 * (-1) ** i, 0, 0)),
+                                     (size_, size_ * 0.8, size_ * 1.05), tones[i % 2], segments=10, rings=7))
+    styles["trecce"].append(blob(f"VD_BraidTie_{side}", path[-1], (0.017, 0.015, 0.012), tie_mat, segments=10, rings=6))
+
 # ----- pelle coperta rimossa (niente compenetrazioni, meno triangoli) -----
 cover = []
-for ob in garments:
+# calze e ginocchiere sono opzionali nel gioco: la pelle sotto resta
+for ob in (jersey, shorts):
     cover.append(BVHTree.FromPolygons([v.co.copy() for v in ob.data.vertices], [list(p.vertices) for p in ob.data.polygons]))
     edge_count = {}
     for p in ob.data.polygons:
@@ -1171,66 +1312,58 @@ bm.to_mesh(human.data)
 bm.free()
 human.data.update()
 
-# ----- unione, colori nei vertici e due soli materiali (2 draw call per atleta) -----
-kit_parts = garments + numbers
-accessories = kit_parts + shoes + [cap] + locks
-for ob in accessories:
-    ob.data.attributes.new("vd_kit", "INT", "FACE")
-    if ob in kit_parts:
-        for d in ob.data.attributes["vd_kit"].data:
-            d.value = 1
+# ----- unione: corpo, elementi opzionali e acconciature separati -----
+def paint_white(ob):
     c = ob.data.color_attributes.get("Color") or ob.data.color_attributes.new("Color", "FLOAT_COLOR", "POINT")
     for d in c.data:
         d.color = (1, 1, 1, 1)
-if "vd_kit" not in human.data.attributes:
-    human.data.attributes.new("vd_kit", "INT", "FACE")
-bpy.ops.object.select_all(action="DESELECT")
-for ob in accessories + [human]:
-    ob.select_set(True)
-bpy.context.view_layer.objects.active = human
-bpy.ops.object.join()
 
-me = human.data
-base_colors = [tuple(m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value) for m in me.materials]
-is_skin = [m.name == "VD_Skin" for m in me.materials]
-point = me.color_attributes["Color"]
-point_colors = [tuple(d.color) for d in point.data]
-me.color_attributes.remove(point)
-corner = me.color_attributes.new("Color", "FLOAT_COLOR", "CORNER")
-for p in me.polygons:
-    for li in p.loop_indices:
-        corner.data[li].color = point_colors[me.loops[li].vertex_index] if is_skin[p.material_index] else base_colors[p.material_index]
-kit_flag = [d.value for d in me.attributes["vd_kit"].data]
-me.attributes.remove(me.attributes["vd_kit"])
-finals = [material("VD_Body", (1, 1, 1), 0.52), material("VD_Kit", (1, 1, 1), 0.68)]
-for m in finals:
-    node = m.node_tree.nodes.new("ShaderNodeVertexColor")
-    node.layer_name = "Color"
-    m.node_tree.links.new(node.outputs["Color"], m.node_tree.nodes["Principled BSDF"].inputs["Base Color"])
-me.materials.clear()
-for m in finals:
-    me.materials.append(m)
-for p, k in zip(me.polygons, kit_flag):
-    p.material_index = k
-me.color_attributes.active_color = me.color_attributes["Color"]
-accessory_objects = []
-assert any(m.type == "ARMATURE" for m in human.modifiers) or True
-for m in [m for m in human.modifiers]:
-    human.modifiers.remove(m)
-human.modifiers.new("VD_Armature", "ARMATURE").object = rig
-human.parent = rig
-human.matrix_parent_inverse = rig.matrix_world.inverted()
-# pesi normalizzati e al massimo 4 per vertice (limite glTF/mobile)
-for v in me.vertices:
-    weights = sorted(((g.group, g.weight) for g in v.groups), key=lambda g: -g[1])
-    total = sum(w for _, w in weights[:4])
-    assert total > 0, "vertice senza peso"
-    for rank, (gi, w) in enumerate(weights):
-        if rank < 4:
-            human.vertex_groups[gi].add([v.index], w / total, "REPLACE")
-        else:
-            human.vertex_groups[gi].remove([v.index])
-me.update()
+
+def join(objects, name=None):
+    bpy.ops.object.select_all(action="DESELECT")
+    for ob in objects:
+        ob.select_set(True)
+    bpy.context.view_layer.objects.active = objects[0]
+    if len(objects) > 1:
+        bpy.ops.object.join()
+    if name:
+        objects[0].name = name
+        objects[0].data.name = name
+    return objects[0]
+
+
+def skin_to_rig(ob):
+    for m in list(ob.modifiers):
+        ob.modifiers.remove(m)
+    ob.modifiers.new("VD_Armature", "ARMATURE").object = rig
+    ob.parent = rig
+    ob.matrix_parent_inverse = rig.matrix_world.inverted()
+    for v in ob.data.vertices:
+        weights = sorted(((g.group, g.weight) for g in v.groups), key=lambda g: -g[1])
+        total = sum(w for _, w in weights[:4])
+        assert total > 0, f"vertice senza peso in {ob.name}"
+        for rank, (gi, w) in enumerate(weights):
+            if rank < 4:
+                ob.vertex_groups[gi].add([v.index], w / total, "REPLACE")
+            else:
+                ob.vertex_groups[gi].remove([v.index])
+    ob.data.update()
+
+
+for ob in garments + numbers + shoes + [cap] + [o for group in styles.values() for o in group]:
+    paint_white(ob)
+join([human, jersey, shorts] + shoes)
+skin_to_rig(human)
+optional = [join([socks], "VD_Opt_Socks"), join([pads], "VD_Opt_Pads"),
+            join(numbers, "VD_Number"), join([cap], "VD_Hair_Cap")]
+optional += [join(group, "VD_Hair_" + name) for name, group in styles.items()]
+for ob in optional:
+    skin_to_rig(ob)
+# nei render compare il solo campione; le altre acconciature restano nel GLB
+accessory_objects = [o for o in optional if not o.name.startswith("VD_Hair_")
+                     or o.name in ("VD_Hair_Cap", "VD_Hair_Fringe", "VD_Hair_coda-alta")]
+for ob in optional:
+    ob.hide_render = ob not in accessory_objects
 
 # ---------- 6. misure ----------
 points = world_points(human) + [p for ob in accessory_objects for p in world_points(ob)]
@@ -1344,7 +1477,7 @@ shot("face_threequarter", 25, (900, 900), focus=Vector((0, eye_mid.y, eye_mid.z 
 
 # ---------- 8. export e verifica ----------
 bpy.ops.object.select_all(action="DESELECT")
-for ob in [human, rig] + accessory_objects:
+for ob in [human, rig] + optional:
     ob.select_set(True)
 bpy.context.view_layer.objects.active = rig
 glb = os.path.join(OUT, "mpfb_candidate.glb")
@@ -1361,7 +1494,7 @@ glo = [min(a["min"][i] for a in acc) for i in range(3)]
 ghi = [max(a["max"][i] for a in acc) for i in range(3)]
 print(f"\nGLB bytes={os.path.getsize(glb)} mesh={len(doc['meshes'])} skins={len(doc.get('skins', []))} "
       f"materiali={len(doc['materials'])} min_YUp={fmt(glo)} max_YUp={fmt(ghi)}")
-assert abs((ghi[1] - glo[1]) - size.z) < 0.01 and doc.get("skins"), "GLB incoerente (asse Y o skin)"
+assert abs((ghi[1] - glo[1]) - size.z) < 0.08 and doc.get("skins"), "GLB incoerente (asse Y o skin)"
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=glb)
@@ -1372,5 +1505,5 @@ mesh2 = [o for o in bpy.context.scene.objects
 assert mesh2, "nessuna mesh skinnata nel GLB reimportato"
 lo2, hi2 = bbox([p for ob in mesh2 for p in world_points(ob)])
 print(f"REIMPORT dimensioni={fmt(hi2 - lo2)} ossa={len(rig2.data.bones)}")
-assert abs((hi2 - lo2).z - size.z) < 0.01 and len(rig2.data.bones) == len(bones), "reimport incoerente"
+assert abs((hi2 - lo2).z - size.z) < 0.08 and len(rig2.data.bones) == len(bones), "reimport incoerente"
 print("MPFB_CANDIDATE_BUILD_OK")

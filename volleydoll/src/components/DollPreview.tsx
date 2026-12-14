@@ -137,7 +137,7 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
       disposeDoll(rigRef.current);
     }
     const rig = buildDoll(cfg);
-    void attachHeroModel(rig);
+    void attachHeroModel(rig, cfg);
     scene.add(rig.root);
     rigRef.current = rig;
     // il viso catturato in prima persona (solo sulla bambola dell'utente)
