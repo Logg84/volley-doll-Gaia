@@ -33,4 +33,10 @@ A real editable Blender scene and a skinned GLB that can replace the current her
 - The render shows the intended navy/pink number-7 kit, chestnut ponytail, refined face, knee pads and shoes. The white forearm sleeves in the approved target are not yet present; the hand/arm pose and hair scalp/ponytail transition also need refinement.
 - The model is wired behind `?hero=candidate`, but a deployed, browser-tested preview and volleyball-pose deformation validation are not yet verified.
 - A later pull-request workflow attempt returned `action_required` and produced no jobs/artifacts. The successful run above remains the source of the generated candidate.
-- Do not merge into `main`, replace the production model, or create additional players until the owner validates the in-game Hero #7 preview.
+- Owner validation received on 2026-12-14: the game and Hero #7 avatar are approved. Hero #7 is now the default model in the appearance editor and match scenes on the feature preview branch. The previous model remains available with `?hero=legacy` for comparison. The production `main` branch is still unchanged.
+
+
+## Editor integration — 2026-12-14
+- `heroModel.ts` now loads `public/models/hero-candidate.glb` by default, so the same Hero #7 appears in the Camerino (`EditorScreen` / `DollPreview`) and during matches. The old model is selectable only via `?hero=legacy`.
+- Browser smoke test extended to open the Camerino first and require a successful Hero 7 model load before proceeding to 2v2 gameplay; a dedicated editor screenshot is captured.
+- Changes remain on `feat/volleydolls-number7-hero`; no merge to `main` performed.
