@@ -666,17 +666,17 @@ print("QUOTE collo", round(neck.z, 3), "anca", round(hip_z, 3), "ginocchio", rou
 
 jersey_mat = material("VD_Jersey", (0.014, 0.032, 0.105), 0.65)
 short_mat = material("VD_Shorts", (0.008, 0.017, 0.055), 0.65)
-azure_mat = material("VD_Azure", (0.09, 0.40, 0.80), 0.55)
-coral_mat = material("VD_Coral", (0.86, 0.13, 0.09), 0.55)
+azure_mat = material("VD_Pink", (0.92, 0.10, 0.36), 0.48)
+coral_mat = material("VD_PinkAccent", (1.00, 0.24, 0.48), 0.48)
 white_mat = material("VD_White", (0.80, 0.80, 0.78), 0.6)
-pad_mat = material("VD_Pad", (0.012, 0.022, 0.075), 0.8)
+pad_mat = material("VD_Pad", (0.82, 0.84, 0.86), 0.72)
 sock_mat = material("VD_Sock", (0.80, 0.80, 0.78), 0.7)
 waist_mat = material("VD_Waist", (0.012, 0.022, 0.075), 0.7)
 shoe_white = material("VD_ShoeWhite", (0.80, 0.80, 0.78), 0.5)
-shoe_mat = material("VD_ShoeAccent", (0.09, 0.40, 0.80), 0.5)
-shoe_sole = material("VD_ShoeSole", (0.86, 0.13, 0.09), 0.6)
+shoe_mat = material("VD_ShoeAccent", (0.92, 0.10, 0.36), 0.48)
+shoe_sole = material("VD_ShoeSole", (0.92, 0.10, 0.36), 0.55)
 shoe_dark = material("VD_ShoeDark", (0.012, 0.022, 0.075), 0.7)
-tie_mat = material("VD_Tie", (0.86, 0.13, 0.09), 0.6)
+tie_mat = material("VD_Tie", (0.92, 0.10, 0.36), 0.55)
 
 # ----- maglia -----
 waist_z = hip_z + 0.075
