@@ -34,10 +34,10 @@ try {
   await page.getByRole("button", { name: /Camerino.*personalizza/ }).click();
   await page.waitForFunction(() => {
     const s = window.__vdHeroModelStatus;
-    return !!s && (s.loaded >= 1 || s.failed > 0);
+    return !!s && (s.loaded >= 2 || s.failed > 0);
   }, { timeout: 30_000 });
   const editorHeroStatus = await page.evaluate(() => window.__vdHeroModelStatus ?? null);
-  if (!editorHeroStatus || editorHeroStatus.requested < 1 || editorHeroStatus.loaded < 1 || editorHeroStatus.failed !== 0) {
+  if (!editorHeroStatus || editorHeroStatus.requested < 2 || editorHeroStatus.loaded < 2 || editorHeroStatus.failed !== 0) {
     throw new Error(`Hero 7 non caricato nel Camerino: ${JSON.stringify(editorHeroStatus)}`);
   }
   await page.screenshot({ path: `${out}/02-editor-hero7.png`, fullPage: true });
@@ -51,10 +51,10 @@ try {
   // Il test deve provare il caricamento del modello 3D, non solo l'avvio del gioco.
   await page.waitForFunction(() => {
     const s = window.__vdHeroModelStatus;
-    return !!s && (s.failed > 0 || s.loaded >= 4);
+    return !!s && (s.failed > 0 || s.loaded >= 6);
   }, { timeout: 30_000 });
   const heroStatus = await page.evaluate(() => window.__vdHeroModelStatus ?? null);
-  if (!heroStatus || heroStatus.requested < 4 || heroStatus.loaded < 4 || heroStatus.failed !== 0 || heroStatus.loaded + heroStatus.failed !== heroStatus.requested) {
+  if (!heroStatus || heroStatus.requested < 6 || heroStatus.loaded < 6 || heroStatus.failed !== 0 || heroStatus.loaded + heroStatus.failed !== heroStatus.requested) {
     throw new Error(`Modello MPFB2 non caricato su tutte le giocatrici: ${JSON.stringify(heroStatus)}`);
   }
 
