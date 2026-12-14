@@ -1037,9 +1037,9 @@ TIE = surf(Vector((0, y_rear + 0.02, eye_z + 0.075)), 0.014)
 AXIS = (TIE - H_C).normalized()
 U = AXIS.orthogonal().normalized()
 V = AXIS.cross(U)
-hair_mat = material("VD_Hair", (0.095, 0.032, 0.012), 0.34)
-hair_dark = material("VD_HairDark", (0.050, 0.016, 0.006), 0.38)
-hair_light = material("VD_HairLight", (0.190, 0.072, 0.024), 0.30)
+hair_mat = material("VD_Hair", (0.095, 0.032, 0.012), 0.48)
+hair_dark = material("VD_HairDark", (0.050, 0.016, 0.006), 0.52)
+hair_light = material("VD_HairLight", (0.190, 0.072, 0.024), 0.42)
 
 bm = source_bm()
 drop(bm, lambda f: f.calc_center_median().z < eye_z - 0.09 or abs(f.calc_center_median().x) > 0.13)
@@ -1115,18 +1115,18 @@ locks = []
 tones = (hair_mat, hair_dark, hair_mat, hair_light)
 # coda alta: ciocche a ventaglio dal punto di legatura fino alle scapole
 rnd = np.random.default_rng(7)
-for i in range(22):
-    a = 2 * math.pi * i / 22
+for i in range(36):
+    a = 2 * math.pi * i / 36
     inner = i % 2
     r = 0.55 if inner else 1.0
     off = Vector((math.cos(a) * r, 0, math.sin(a) * r))
-    length = 1.12 + rnd.uniform(-0.12, 0.12)
+    length = 1.18 + rnd.uniform(-0.08, 0.08)
     path = [TIE + off * 0.012,
             TIE + Vector((0, 0.060, 0.028)) + off * 0.030,
             TIE + Vector((0, 0.105, -0.050 * length)) + off * 0.046,
             TIE + Vector((0, 0.090, -0.165 * length)) + off * 0.042,
             TIE + Vector((math.sin(i * 1.7) * 0.02, 0.100, -0.335 * length)) + off * 0.026]
-    locks.append(lock(f"VD_Pony_{i}", path, 0.032, 0.016, tones[i % 4], n=22))
+    locks.append(lock(f"VD_Pony_{i}", path, 0.025, 0.012, tones[i % 4], n=28, root=0.62, tip=0.025))
 # elastico
 bpy.ops.mesh.primitive_torus_add(major_radius=0.027, minor_radius=0.009, major_segments=20, minor_segments=8,
                                  location=TIE + Vector((0, 0.014, 0.006)))
