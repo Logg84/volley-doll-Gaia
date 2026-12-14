@@ -5,7 +5,7 @@ import type { DollRig } from "./doll";
 import type { DollConfig } from "./types";
 import { applyRoster, pruneHair } from "./heroRoster";
 
-// Modello in produzione: invariato finché il nuovo campione non è approvato.
+// Modello precedente, mantenuto solo come fallback di confronto (?hero=legacy).
 // Pin to the exact PR19 commit that publishes mpfb_candidate.glb.
 // The previous SHA (3779246...) predates the generated preview file and returned 404.
 const MODEL_URL =
