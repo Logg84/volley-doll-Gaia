@@ -85,7 +85,8 @@ export async function attachHeroModel(rig: DollRig, cfg?: DollConfig): Promise<v
     model.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         object.castShadow = true;
-        object.receiveShadow = true;
+        // niente auto-ombra: sulla mesh skinnata produce strisce e chiazze (shadow acne)
+        object.receiveShadow = false;
         object.frustumCulled = true;
       }
     });
