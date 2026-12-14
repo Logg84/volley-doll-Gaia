@@ -11,7 +11,7 @@ import { applyRoster, pruneHair } from "./heroRoster";
 const MODEL_URL =
   "https://raw.githubusercontent.com/Logg84/volley-doll-Gaia/23d37288bef882caed6ac9484df4bbd42bec28e0/character-studio/previews/mpfb_candidate.glb";
 
-// Hero 7 approvata: è il modello predefinito sia nel Camerino sia in partita.
+// Hero 7 approvata: modello predefinito in vetrina, Camerino e partite (anche su main).
 // ?hero=legacy resta disponibile solo per confrontare il vecchio modello.
 const CANDIDATE_URL = "/models/hero-candidate.glb";
 
