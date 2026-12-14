@@ -2,6 +2,8 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { DollRig } from "./doll";
+import type { DollConfig } from "./types";
+import { applyRoster, pruneHair } from "./heroRoster";
 
 // Modello in produzione: invariato finché il nuovo campione non è approvato.
 // Pin to the exact PR19 commit that publishes mpfb_candidate.glb.
@@ -67,7 +69,7 @@ function loadSource(): Promise<THREE.Group> {
 }
 
 /** Carica il modello umanoide una sola volta e crea un clone skinnato per atleta. */
-export async function attachHeroModel(rig: DollRig): Promise<void> {
+export async function attachHeroModel(rig: DollRig, cfg?: DollConfig): Promise<void> {
   if (bindings.has(rig)) return;
   heroLoadStatus.requested += 1;
   publishHeroStatus();
@@ -75,6 +77,8 @@ export async function attachHeroModel(rig: DollRig): Promise<void> {
     const source = await loadSource();
     const model = clone(source) as THREE.Group;
     model.name = "VolleyDolls_MPFB_Hero";
+    // Il candidato contiene tutte le acconciature: tengo solo quelle di questa atleta.
+    if (cfg) pruneHair(model, cfg);
     model.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         object.castShadow = true;
@@ -84,11 +88,12 @@ export async function attachHeroModel(rig: DollRig): Promise<void> {
     });
 
     model.updateMatrixWorld(true);
-    const bounds = new THREE.Box3().setFromObject(model);
+    const bounds = new THREE.Box3().setFromObject(model.getObjectByName("VD_Athlete_Body") ?? model);
     const size = bounds.getSize(new THREE.Vector3());
     if (!Number.isFinite(size.y) || size.y < 1.2 || size.y > 2.4) {
       throw new Error(`Unexpected hero model height: ${size.y}`);
     }
+    if (cfg) applyRoster(model, cfg);
     const center = bounds.getCenter(new THREE.Vector3());
     // stessa statura della bambola: fisica e portata restano quelle del gioco
     const scale = rig.metrics.totalHeight / size.y;

@@ -61,7 +61,7 @@ export class PlayerEntity implements AIHandle {
     public ctrl: Controller,
   ) {
     this.rig = buildDoll(cfg);
-    void attachHeroModel(this.rig);
+    void attachHeroModel(this.rig, cfg);
     this.name = cfg.name;
   }
 
