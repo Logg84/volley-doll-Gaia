@@ -75,7 +75,7 @@ jobs:
 
   deploy-preview:
     name: Deploy isolated Hero 7 browser preview
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'push'
     needs: build
     runs-on: ubuntu-latest
     environment:
@@ -87,7 +87,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -95,8 +95,12 @@ jobs:
           cache-dependency-path: volleydoll/package-lock.json
       - name: Install dependencies
         run: npm ci
-      - name: Validate and build static preview
-        run: npm run typecheck && npm test && NEXT_EXPORT=1 npm run build
+      - name: Validate and build static preview with published candidate
+        run: |
+          test -s public/models/hero-candidate.glb
+          npm run typecheck
+          npm test
+          NEXT_EXPORT=1 npm run build
       - name: Deploy to isolated Cloudflare Pages preview branch
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
