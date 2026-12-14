@@ -2,6 +2,8 @@ import { chromium } from "playwright";
 import { mkdir } from "node:fs/promises";
 
 const baseURL = process.env.BASE_URL ?? "http://127.0.0.1:3000";
+const candidateURL = new URL(baseURL);
+candidateURL.searchParams.set("hero", "candidate");
 const out = "artifacts/browser";
 await mkdir(out, { recursive: true });
 
@@ -25,8 +27,21 @@ page.on("console", (message) => {
 });
 
 try {
-  await page.goto(baseURL, { waitUntil: "networkidle", timeout: 60_000 });
+  await page.goto(candidateURL.toString(), { waitUntil: "networkidle", timeout: 60_000 });
   await page.screenshot({ path: `${out}/01-home.png`, fullPage: true });
+
+  // Il Camerino deve mostrare il nuovo Hero 7, non la bambola procedurale.
+  await page.getByRole("button", { name: /Camerino.*personalizza/ }).click();
+  await page.waitForFunction(() => {
+    const s = window.__vdHeroModelStatus;
+    return !!s && (s.loaded >= 2 || s.failed > 0);
+  }, { timeout: 30_000 });
+  const editorHeroStatus = await page.evaluate(() => window.__vdHeroModelStatus ?? null);
+  if (!editorHeroStatus || editorHeroStatus.requested < 2 || editorHeroStatus.loaded < 2 || editorHeroStatus.failed !== 0) {
+    throw new Error(`Hero 7 non caricato nel Camerino: ${JSON.stringify(editorHeroStatus)}`);
+  }
+  await page.screenshot({ path: `${out}/02-editor-hero7.png`, fullPage: true });
+  await page.getByRole("button", { name: /Menu/ }).click();
 
   await page.getByRole("button", { name: /Partita singola/ }).click();
   await page.getByRole("button", { name: /Inizia la partita/ }).click();
@@ -36,10 +51,10 @@ try {
   // Il test deve provare il caricamento del modello 3D, non solo l'avvio del gioco.
   await page.waitForFunction(() => {
     const s = window.__vdHeroModelStatus;
-    return !!s && (s.failed > 0 || s.loaded >= 4);
+    return !!s && (s.failed > 0 || s.loaded >= 6);
   }, { timeout: 30_000 });
   const heroStatus = await page.evaluate(() => window.__vdHeroModelStatus ?? null);
-  if (!heroStatus || heroStatus.requested < 4 || heroStatus.loaded < 4 || heroStatus.failed !== 0 || heroStatus.loaded + heroStatus.failed !== heroStatus.requested) {
+  if (!heroStatus || heroStatus.requested < 6 || heroStatus.loaded < 6 || heroStatus.failed !== 0 || heroStatus.loaded + heroStatus.failed !== heroStatus.requested) {
     throw new Error(`Modello MPFB2 non caricato su tutte le giocatrici: ${JSON.stringify(heroStatus)}`);
   }
 
@@ -63,15 +78,15 @@ try {
   // Controllo immediato all'avvio, prima che l'IA completi la formazione.
   const initialState = await page.evaluate(() => window.__vdDebug(true));
   assertTwoPerTeam(initialState, "Posizionamento iniziale");
-  await page.screenshot({ path: `${out}/02-match-2v2-start.png`, fullPage: true });
+  await page.screenshot({ path: `${out}/03-match-2v2-start.png`, fullPage: true });
 
   // Controllo anche dopo che l'IA ha avuto il tempo di prendere posizione.
   await page.waitForTimeout(2500);
   const state = await page.evaluate(() => window.__vdDebug(true));
   assertTwoPerTeam(state, "Posizionamento dopo 2,5 secondi");
 
-  await page.screenshot({ path: `${out}/03-match-2v2.png`, fullPage: true });
-  await page.screenshot({ path: `${out}/04-match-2v2-viewport.png` });
+  await page.screenshot({ path: `${out}/04-match-2v2.png`, fullPage: true });
+  await page.screenshot({ path: `${out}/05-match-2v2-viewport.png` });
 
   // La partita desktop va chiusa: senza GPU toglie tutta la CPU alla pagina mobile.
   await page.close();
@@ -87,8 +102,8 @@ try {
   mobile.on("console", (message) => {
     if (message.type() === "error") errors.push(`mobile: ${message.text()}`);
   });
-  await mobile.goto(baseURL, { waitUntil: "networkidle", timeout: 60_000 });
-  await mobile.screenshot({ path: `${out}/05-mobile-home.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
+  await mobile.goto(candidateURL.toString(), { waitUntil: "networkidle", timeout: 60_000 });
+  await mobile.screenshot({ path: `${out}/06-mobile-home.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
   await mobile.getByRole("button", { name: /Partita singola/ }).click();
   await mobile.getByRole("button", { name: /Inizia la partita/ }).click();
   const mobileCanvas = mobile.locator("canvas.game-canvas");
@@ -97,7 +112,7 @@ try {
   if (!canvasBox || canvasBox.width < 300 || canvasBox.height < 500) {
     throw new Error(`Canvas mobile non correttamente dimensionato: ${JSON.stringify(canvasBox)}`);
   }
-  await mobile.screenshot({ path: `${out}/06-mobile-match.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
+  await mobile.screenshot({ path: `${out}/07-mobile-match.png`, fullPage: false, animations: "disabled", timeout: 60_000 });
   await mobile.close();
 
   if (errors.length) {
@@ -115,7 +130,7 @@ try {
       user: player.user,
       position: player.pos,
     })),
-    screenshots: [`${out}/01-home.png`, `${out}/02-match-2v2-start.png`, `${out}/03-match-2v2.png`, `${out}/04-match-2v2-viewport.png`, `${out}/05-mobile-home.png`, `${out}/06-mobile-match.png`],
+    screenshots: [`${out}/01-home.png`, `${out}/02-editor-hero7.png`, `${out}/03-match-2v2-start.png`, `${out}/04-match-2v2.png`, `${out}/05-match-2v2-viewport.png`, `${out}/06-mobile-home.png`, `${out}/07-mobile-match.png`],
   }, null, 2));
 } catch (error) {
   await page.screenshot({ path: `${out}/99-failure.png`, fullPage: true }).catch(() => {});

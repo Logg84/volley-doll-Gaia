@@ -5,18 +5,19 @@ import type { DollRig } from "./doll";
 import type { DollConfig } from "./types";
 import { applyRoster, pruneHair } from "./heroRoster";
 
-// Modello in produzione: invariato finché il nuovo campione non è approvato.
+// Modello precedente, mantenuto solo come fallback di confronto (?hero=legacy).
 // Pin to the exact PR19 commit that publishes mpfb_candidate.glb.
 // The previous SHA (3779246...) predates the generated preview file and returned 404.
 const MODEL_URL =
   "https://raw.githubusercontent.com/Logg84/volley-doll-Gaia/23d37288bef882caed6ac9484df4bbd42bec28e0/character-studio/previews/mpfb_candidate.glb";
 
-// Candidato v2, servito dal progetto: si prova solo con ?hero=candidate.
+// Hero 7 approvata: è il modello predefinito sia nel Camerino sia in partita.
+// ?hero=legacy resta disponibile solo per confrontare il vecchio modello.
 const CANDIDATE_URL = "/models/hero-candidate.glb";
 
 function modelUrl(): string {
-  if (typeof window === "undefined") return MODEL_URL;
-  return new URLSearchParams(window.location.search).get("hero") === "candidate" ? CANDIDATE_URL : MODEL_URL;
+  if (typeof window === "undefined") return CANDIDATE_URL;
+  return new URLSearchParams(window.location.search).get("hero") === "legacy" ? MODEL_URL : CANDIDATE_URL;
 }
 
 type BoneBinding = {
