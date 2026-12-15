@@ -397,7 +397,8 @@ human.data.materials.clear()
 for m in (material("VD_Skin", (0.62, 0.33, 0.21), 0.45), material("VD_Kit", (0.02, 0.05, 0.14), 0.7),
           material("VD_EyeWhite", (0.80, 0.78, 0.76), 0.2), material("VD_Lip", (0.50, 0.11, 0.09), 0.25),
           material("VD_Brow", (0.035, 0.015, 0.008), 0.6), material("VD_Iris", (0.17, 0.065, 0.018), 0.15),
-          material("VD_Pupil", (0.004, 0.003, 0.002), 0.1), material("VD_Glint", (1.0, 1.0, 1.0), 0.05)):
+          material("VD_Pupil", (0.004, 0.003, 0.002), 0.1), material("VD_Glint", (1.0, 1.0, 1.0), 0.05),
+          material("VD_Freckle", (0.34, 0.16, 0.08), 0.6)):  # slot 8: lentiggini
     human.data.materials.append(m)
 
 def marked(name):
@@ -570,11 +571,33 @@ for side in (-1, 1):
                  (side * (abs(outer.x) + 0.04 * D), outer.z + 0.025 * D), 20)
     strip("VD_lash", lash, [D * (0.022 + 0.050 * i / 19) for i in range(20)], 0.0018, 4, 2)
 
-bpy.ops.object.select_all(action="DESELECT")
-for o in decor + [human]:
-    o.select_set(True)
-bpy.context.view_layer.objects.active = human
-bpy.ops.object.join()
+
+# lentiggini: dischetti piatti sulle guance e sul ponte del naso (materiale slot 8). Un punto che esce
+# dal volto viene saltato, mai un errore di build.
+def freckle(cx, cz, radius):
+    probes = [(cx, cz)] + [(cx + radius * math.cos(a), cz + radius * math.sin(a)) for a in (0, 1.57, 3.14, 4.71)]
+    if any(face_tree.ray_cast(Vector((x, -1.0, z)), Vector((0, 1, 0)))[0] is None for x, z in probes):
+        return
+    disc("VD_freckle", cx, cz, radius, 0.0005, 8, 8)
+
+
+freckle_rng = np.random.default_rng(11)
+for centre, _ in eye_centres:
+    side = 1 if centre.x > 0 else -1
+    for _i in range(9):  # guancia: sotto l'occhio, verso l'esterno
+        freckle(centre.x + side * freckle_rng.uniform(-0.05, 0.42) * D, centre.z - freckle_rng.uniform(0.30, 0.62) * D,
+                freckle_rng.uniform(0.016, 0.026) * D)
+    for _i in range(3):  # ponte del naso
+        freckle(side * freckle_rng.uniform(0.04, 0.16) * D, centre.z - freckle_rng.uniform(0.10, 0.34) * D, 0.014 * D)
+
+# i dettagli del volto restano mesh separate (non si fondono col corpo): un oggetto per tipo, cosi il
+# gioco puo spegnerli o ricolorarli. Occhi (iride, pupilla, riflesso), sopracciglia, ciglia, lentiggini.
+FACE_GROUPS = (("VD_iris", "VD_Face_Eyes"), ("VD_pupil", "VD_Face_Eyes"), ("VD_glint", "VD_Face_Eyes"),
+               ("VD_brow", "VD_Face_Brows"), ("VD_lash", "VD_Face_Lashes"), ("VD_freckle", "VD_Face_Freckles"))
+face_parts = {}
+for o in decor:
+    group = next(g for prefix, g in FACE_GROUPS if o.name.startswith(prefix))
+    face_parts.setdefault(group, []).append(o)
 is_eye = None
 
 
@@ -1357,6 +1380,7 @@ skin_to_rig(human)
 optional = [join([socks], "VD_Opt_Socks"), join([pads], "VD_Opt_Pads"),
             join(numbers, "VD_Number"), join([cap], "VD_Hair_Cap")]
 optional += [join(group, "VD_Hair_" + name) for name, group in styles.items()]
+optional += [join(group, name) for name, group in face_parts.items()]
 for ob in optional:
     skin_to_rig(ob)
 # nei render compare il solo campione; le altre acconciature restano nel GLB

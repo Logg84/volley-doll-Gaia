@@ -39,6 +39,9 @@ export function pruneHair(model: THREE.Object3D, cfg: DollConfig): void {
   unused.forEach((object) => object.removeFromParent());
   if (cfg.outfit.socks === "assenti") model.getObjectByName("VD_Opt_Socks")?.removeFromParent();
   if (!cfg.outfit.kneePads) model.getObjectByName("VD_Opt_Pads")?.removeFromParent();
+  // dettagli del volto: mesh separate, presenti solo nei modelli che le contengono
+  if (!cfg.face.lashes) model.getObjectByName("VD_Face_Lashes")?.removeFromParent();
+  if (!cfg.face.freckles) model.getObjectByName("VD_Face_Freckles")?.removeFromParent();
 }
 
 function numberTexture(value: number, ink: string): THREE.CanvasTexture {
@@ -70,7 +73,10 @@ function paint(cfg: DollConfig): Record<string, THREE.Color | undefined> {
     VD_Skin: new THREE.Color(skin.r / base.r, skin.g / base.g, skin.b / base.b),
   };
   if (cfg.face.eyeColor !== defaultDoll().face.eyeColor) palette.VD_Iris = color(cfg.face.eyeColor);
+  // lentiggini: stesso tono della pelle, piu scuro
+  if (cfg.skin !== defaultDoll().skin) palette.VD_Freckle = color(cfg.skin).multiplyScalar(0.55);
   if (cfg.hair.color !== HAIR_COLORS[4] || !champion) {
+    palette.VD_Brow = color(cfg.hair.color).multiplyScalar(0.35);
     palette.VD_Hair = color(cfg.hair.color);
     palette.VD_HairDark = color(cfg.hair.color).multiplyScalar(0.62);
     palette.VD_HairLight = color(cfg.hair.color).lerp(color("#ffffff"), 0.08);
