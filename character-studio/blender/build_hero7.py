@@ -397,7 +397,8 @@ human.data.materials.clear()
 for m in (material("VD_Skin", (0.62, 0.33, 0.21), 0.45), material("VD_Kit", (0.02, 0.05, 0.14), 0.7),
           material("VD_EyeWhite", (0.80, 0.78, 0.76), 0.2), material("VD_Lip", (0.50, 0.11, 0.09), 0.25),
           material("VD_Brow", (0.035, 0.015, 0.008), 0.6), material("VD_Iris", (0.17, 0.065, 0.018), 0.15),
-          material("VD_Pupil", (0.004, 0.003, 0.002), 0.1), material("VD_Glint", (1.0, 1.0, 1.0), 0.05)):
+          material("VD_Pupil", (0.004, 0.003, 0.002), 0.1), material("VD_Glint", (1.0, 1.0, 1.0), 0.05),
+          material("VD_Freckle", (0.34, 0.16, 0.09), 0.5)):
     human.data.materials.append(m)
 
 def marked(name):
@@ -563,6 +564,16 @@ for centre, radius in eye_centres:
                  (cx + side * 0.44 * D, cz + 0.31 * D), 20)
     strip("VD_brow", brow, [0.095 * D * (1 - 0.72 * i / 19) for i in range(20)], 0.0016, 4)
 
+# lentiggini: piccoli dischi su guance e naso, in unita D dall'occhio (u verso il naso, v verso il basso).
+# Nel GLB sono una mesh a parte: il gioco la tiene solo se il Camerino le attiva.
+FRECKLES = ((-0.25, -0.55, 1.0), (0.05, -0.62, 0.8), (0.30, -0.50, 1.1), (0.55, -0.58, 0.9), (0.12, -0.80, 1.0),
+            (0.40, -0.78, 0.8), (-0.12, -0.78, 0.9), (0.70, -0.72, 1.0), (0.22, -0.95, 0.8), (0.50, -0.95, 1.1),
+            (-0.35, -0.72, 0.8), (0.62, -0.45, 0.9), (0.85, -0.55, 1.0), (0.32, -0.68, 0.7))
+for centre, radius in eye_centres:
+    side = 1 if centre.x > 0 else -1
+    for u, v, k in FRECKLES:
+        disc("VD_freckle", centre.x - side * u * D, centre.z + v * D, 0.03 * D * k, 0.0008, 8, 8)
+
 ca, cb, up = pt["vd_corner_a"], pt["vd_corner_b"], pt["vd_lid_up"]
 inner, outer = sorted((ca, cb), key=lambda p: abs(p.x))
 for side in (-1, 1):
@@ -576,7 +587,8 @@ for side in (-1, 1):
 # I gruppi si calcolano PRIMA di unire: dopo il join gli oggetti assorbiti non esistono piu.
 FACE_PARTS = (("VD_Eyes", ("VD_iris", "VD_pupil", "VD_glint")),
               ("VD_Brows", ("VD_brow",)),
-              ("VD_Lashes", ("VD_lash",)))
+              ("VD_Lashes", ("VD_lash",)),
+              ("VD_Freckles", ("VD_freckle",)))
 face_groups = [(name, [o for o in decor if o.name.startswith(prefixes)]) for name, prefixes in FACE_PARTS]
 assert sum(len(parts) for _, parts in face_groups) == len(decor), "mesh del viso non assegnate a una famiglia"
 face_parts = []
@@ -1376,8 +1388,8 @@ optional += [join(group, "VD_Hair_" + name) for name, group in styles.items()]
 optional += face_parts  # VD_Eyes, VD_Brows, VD_Lashes: skinnate e esportate come mesh separate
 for ob in optional:
     skin_to_rig(ob)
-# nei render compare il solo campione; le altre acconciature restano nel GLB
-accessory_objects = [o for o in optional if not o.name.startswith("VD_Hair_")
+# nei render compare il solo campione; le altre acconciature e le lentiggini restano nel GLB
+accessory_objects = [o for o in optional if (not o.name.startswith("VD_Hair_") and o.name != "VD_Freckles")
                      or o.name in ("VD_Hair_Cap", "VD_Hair_Fringe", "VD_Hair_coda-alta")]
 for ob in optional:
     ob.hide_render = ob not in accessory_objects
@@ -1491,6 +1503,11 @@ eye_mid = (eye_centres[0][0] + eye_centres[1][0]) / 2
 shot("back", 180, (900, 1200))
 shot("face", 0, (900, 900), focus=Vector((0, eye_mid.y, eye_mid.z - 0.025)), scale=0.30)
 shot("face_threequarter", 25, (900, 900), focus=Vector((0, eye_mid.y, eye_mid.z - 0.025)), scale=0.30)
+# prova delle lentiggini (non fanno parte del campione): render a parte, poi di nuovo nascoste
+freckles_ob = next(o for o in optional if o.name == "VD_Freckles")
+freckles_ob.hide_render = False
+shot("face_freckles", 0, (900, 900), focus=Vector((0, eye_mid.y, eye_mid.z - 0.025)), scale=0.30)
+freckles_ob.hide_render = True
 
 # ---------- 8. export e verifica ----------
 bpy.ops.object.select_all(action="DESELECT")
