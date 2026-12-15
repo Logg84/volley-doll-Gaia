@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - "feat/volleydolls-number7-hero"
-      - "feat/hero7-viso-separato"
     paths:
       - "character-studio/blender/build_hero7.py"
       - "volleydoll/**"
