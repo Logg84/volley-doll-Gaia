@@ -44,6 +44,28 @@ const DRIVEN = ["pelvis", "spine_01", "spine_02", "spine_03", "head",
   "upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r",
   "thigh_l", "calf_l", "thigh_r", "calf_r", "foot_l", "foot_r"];
 
+const HEAD_BASE = 1.05; // testa della giocatrice di partenza: con questo valore il modello resta com'e
+
+/** Misure del Camerino: scala uniforme per osso, con compensazione sui figli (niente deformazioni a taglio). */
+function applyBody(bones: Map<string, THREE.Bone>, body: DollConfig["body"]): void {
+  const target: Record<string, number> = {
+    pelvis: body.hips, spine_01: body.waist, spine_02: body.waist, spine_03: body.chest,
+    clavicle_l: body.shoulders, clavicle_r: body.shoulders, neck_01: 1, head: body.head / HEAD_BASE,
+    upperarm_l: body.arms, lowerarm_l: body.arms, hand_l: 1, upperarm_r: body.arms, lowerarm_r: body.arms, hand_r: 1,
+    thigh_l: body.legs, calf_l: body.legs, foot_l: 1, thigh_r: body.legs, calf_r: body.legs, foot_r: 1,
+  };
+  const effective = (bone: THREE.Object3D | null): number => {
+    for (let b = bone; b; b = b.parent) if (b instanceof THREE.Bone && b.name in target) return target[b.name];
+    return 1;
+  };
+  for (const [name, value] of Object.entries(target)) {
+    const bone = bones.get(name);
+    if (!bone) continue;
+    const parent = effective(bone.parent);
+    bone.scale.setScalar(value / parent);
+  }
+}
+
 const FOOT_FOLLOW = 0.3; // quota di rotazione dello stinco che passa al piede
 const FINGER_CURL = 1.25; // rad per falange a pugno chiuso
 const curl = new THREE.Quaternion();
@@ -105,18 +127,23 @@ export async function attachHeroModel(rig: DollRig, cfg?: DollConfig): Promise<v
     }
     if (roster) applyRoster(model, roster);
     const center = bounds.getCenter(new THREE.Vector3());
-    // stessa statura della bambola: fisica e portata restano quelle del gioco
-    const scale = rig.metrics.totalHeight / size.y;
-    model.scale.setScalar(scale);
-    model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-    const wrapper = new THREE.Group();
-    wrapper.add(model);
-    wrapper.updateMatrixWorld(true);
-
     const byName = new Map<string, THREE.Bone>();
     model.traverse((object) => {
       if (object instanceof THREE.Bone) byName.set(object.name, object);
     });
+    // misure del Camerino: scale delle ossa; le gambe cambiano anche la statura complessiva
+    const legs = roster ? roster.body.legs : 1;
+    const legRaw = roster && byName.has("thigh_l")
+      ? byName.get("thigh_l")!.getWorldPosition(new THREE.Vector3()).y - bounds.min.y : 0;
+    if (roster) applyBody(byName, roster.body);
+    // stessa statura della bambola: fisica e portata restano quelle del gioco
+    const scale = rig.metrics.totalHeight / (size.y + (legs - 1) * legRaw);
+    model.scale.setScalar(scale);
+    model.position.set(-center.x * scale, (-bounds.min.y + (legs - 1) * legRaw) * scale, -center.z * scale);
+    const wrapper = new THREE.Group();
+    wrapper.add(model);
+    wrapper.updateMatrixWorld(true);
+
     const missing = [...DRIVEN, "hand_l", "hand_r", "foot_l", "foot_r"].filter((name) => !byName.has(name));
     if (missing.length) throw new Error(`Hero rig missing bones: ${missing.join(", ")}`);
 
