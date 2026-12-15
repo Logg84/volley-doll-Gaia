@@ -61,12 +61,16 @@ jobs:
           # Rebase publication on the latest branch tip so parallel CI runs cannot
           # overwrite or reject a newer commit. The candidate is already present
           # on the branch after the first successful publication.
+          # I file di output (GLB, BLEND, render) sono tracciati: il reset li riporterebbe alla versione
+          # vecchia e il GLB appena costruito andrebbe perso. Li metto da parte e li ripristino dopo.
+          rm -rf /tmp/hero7-out && cp -r character-studio/output_hero7 /tmp/hero7-out
           git fetch origin "${GITHUB_REF_NAME}"
           git reset --hard FETCH_HEAD
+          cp -r /tmp/hero7-out/. character-studio/output_hero7/
           install -D character-studio/output_hero7/mpfb_candidate.glb volleydoll/public/models/hero-candidate.glb
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add volleydoll/public/models/hero-candidate.glb
+          git add volleydoll/public/models/hero-candidate.glb character-studio/output_hero7
           if ! git diff --cached --quiet; then
             git commit -m "build: publish Hero 7 candidate GLB for isolated preview"
             git push origin HEAD:${GITHUB_REF_NAME}
