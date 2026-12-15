@@ -1085,7 +1085,7 @@ const POSES: Record<string, Pose> = {
     gripL: 0.15, gripR: 0.15, torsoRx: 0.3, aLx: -0.55, aRx: -0.55, aLz: 0.14, aRz: 0.14,
     aLe: -0.75, aRe: -0.75, lLe: -0.35, lRe: -0.35, rootY: -0.07,
   }),
-  palleggio: pose({ gripL: 0.05, gripR: 0.05, torsoRx: -0.12, aLx: -2.75, aRx: -2.75, aLz: 0.5, aRz: 0.5, aLe: -1.15, aRe: -1.15, rootY: -0.03 }),
+  palleggio: pose({ gripL: 0.05, gripR: 0.05, torsoRx: -0.05, aLx: -2.3, aRx: -2.3, aLz: 0.3, aRz: 0.3, aLe: -0.6, aRe: -0.6, rootY: -0.03 }),
   // --- schiacciata: carica → colpo → follow-through ---
   schiacciataWind: pose({ gripL: 0.1, gripR: 0.1, torsoRx: -0.3, aRx: 0.85, aRz: 0.5, aRe: 0, aLx: -2.6, aLz: 0.3, rootY: 0 }),
   schiacciataHit: pose({ gripL: 0, gripR: 0, torsoRx: 0.42, aRx: -3.05, aRz: 0.12, aRe: 0, aLx: -0.6, aLz: 0.4, rootY: 0 }),
