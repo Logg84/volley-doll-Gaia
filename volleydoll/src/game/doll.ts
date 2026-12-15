@@ -79,6 +79,7 @@ export interface DollRig {
   legL: Limb;
   legR: Limb;
   hairSway: THREE.Group[]; // code/trecce con follow-through fisico
+  grip: { l: number; r: number }; // chiusura delle mani 0 aperta .. 1 pugno (solo modello umanoide)
   headMesh: THREE.Mesh; // sfera del cranio: supporta la texture foto-volto
   faceParts: THREE.Object3D[]; // occhi/naso/bocca cartoon (nascosti col foto-volto)
   skin: string; // colore pelle: sfondo della texture e ripristino
@@ -994,6 +995,7 @@ export function buildDoll(cfg: DollConfig): DollRig {
     legL,
     legR,
     hairSway,
+    grip: { l: 0.3, r: 0.3 },
     headMesh: hd.headMesh,
     faceParts: hd.parts,
     skin: cfg.skin,
@@ -1046,6 +1048,8 @@ interface Pose {
   aRx: number;
   aRz: number;
   aRe: number;
+  gripL: number;
+  gripR: number;
   lLx: number;
   lLe: number;
   lRx: number;
@@ -1057,6 +1061,7 @@ const pose = (p: Partial<Pose>): Pose => ({
   torsoRx: 0, torsoRz: 0, headRx: 0, headRy: 0,
   aLx: 0.12, aLz: 0.22, aLe: -0.25,
   aRx: -0.12, aRz: 0.22, aRe: -0.25,
+  gripL: 0.3, gripR: 0.3,
   lLx: 0, lLe: 0, lRx: 0, lRe: 0,
   rootY: 0,
   ...p,
@@ -1068,22 +1073,22 @@ const POSES: Record<string, Pose> = {
     torsoRx: 0.1, aLx: -0.42, aRx: -0.42, aLz: 0.16, aRz: 0.16,
     aLe: -0.55, aRe: -0.55, lLe: -0.1, lRe: -0.1,
   }),
-  air: pose({ aLx: -2.4, aRx: -2.2, aLz: 0.35, aRz: 0.35, lLx: -0.5, lRx: 0.3, lLe: -0.9 }),
+  air: pose({ gripL: 0.1, gripR: 0.1, aLx: -2.4, aRx: -2.2, aLz: 0.35, aRz: 0.35, lLx: -0.5, lRx: 0.3, lLe: -0.9 }),
   // --- bagher: anticipazione (carica) → piattaforma → (segue fusione a idle) ---
   bagherWind: pose({
-    torsoRx: 0.48, aLx: 0.28, aRx: 0.28, aLz: -0.02, aRz: 0.02,
+    gripL: 0.6, gripR: 0.6, torsoRx: 0.48, aLx: 0.28, aRx: 0.28, aLz: -0.02, aRz: 0.02,
     aLe: -0.5, aRe: -0.5, lLx: 0.26, lRx: 0.2, lLe: -0.55, lRe: -0.55, rootY: -0.11,
   }),
-  bagher: pose({ torsoRx: 0.35, aLx: -1.15, aRx: -1.15, aLz: -0.28, aRz: 0.28, aLe: -0.1, aRe: -0.1, lLx: 0.3, lRx: -0.25, lLe: -0.5, lRe: -0.5, rootY: -0.06 }),
+  bagher: pose({ gripL: 0.95, gripR: 0.95, torsoRx: 0.35, aLx: -1.15, aRx: -1.15, aLz: -0.28, aRz: 0.28, aLe: -0.1, aRe: -0.1, lLx: 0.3, lRx: -0.25, lLe: -0.5, lRe: -0.5, rootY: -0.06 }),
   // --- palleggio: carica bassa → tocco sopra la testa ---
   palleggioWind: pose({
-    torsoRx: 0.3, aLx: -0.55, aRx: -0.55, aLz: 0.14, aRz: 0.14,
+    gripL: 0.15, gripR: 0.15, torsoRx: 0.3, aLx: -0.55, aRx: -0.55, aLz: 0.14, aRz: 0.14,
     aLe: -0.75, aRe: -0.75, lLe: -0.35, lRe: -0.35, rootY: -0.07,
   }),
-  palleggio: pose({ torsoRx: -0.12, aLx: -2.75, aRx: -2.75, aLz: 0.5, aRz: 0.5, aLe: -1.15, aRe: -1.15, rootY: -0.03 }),
+  palleggio: pose({ gripL: 0.05, gripR: 0.05, torsoRx: -0.12, aLx: -2.75, aRx: -2.75, aLz: 0.5, aRz: 0.5, aLe: -1.15, aRe: -1.15, rootY: -0.03 }),
   // --- schiacciata: carica → colpo → follow-through ---
-  schiacciataWind: pose({ torsoRx: -0.3, aRx: 0.85, aRz: 0.5, aRe: 0, aLx: -2.6, aLz: 0.3, rootY: 0 }),
-  schiacciataHit: pose({ torsoRx: 0.42, aRx: -3.05, aRz: 0.12, aRe: 0, aLx: -0.6, aLz: 0.4, rootY: 0 }),
+  schiacciataWind: pose({ gripL: 0.1, gripR: 0.1, torsoRx: -0.3, aRx: 0.85, aRz: 0.5, aRe: 0, aLx: -2.6, aLz: 0.3, rootY: 0 }),
+  schiacciataHit: pose({ gripL: 0, gripR: 0, torsoRx: 0.42, aRx: -3.05, aRz: 0.12, aRe: 0, aLx: -0.6, aLz: 0.4, rootY: 0 }),
   schiacciataFollow: pose({ torsoRx: 0.62, aRx: -1.7, aRz: 0.38, aRe: -0.25, aLx: -0.35, aLz: 0.35, torsoRz: 0.14, rootY: 0 }),
   // --- battuta: palla alzata → braccio caricato → colpo → follow-through ---
   battutaHold: pose({
@@ -1097,7 +1102,7 @@ const POSES: Record<string, Pose> = {
   battutaTiro: pose({ torsoRx: -0.1, torsoRz: 0.1, aRx: -3.0, aRz: 0.15, aLx: -1.6, aLz: 0.3, aLe: -0.3 }),
   battutaFollow: pose({ torsoRx: 0.42, torsoRz: 0.08, aRx: -1.5, aRz: 0.3, aLx: -0.5, aLe: -0.4, rootY: -0.02 }),
   scivolata: pose({ torsoRx: -0.85, rootY: -0.42, aLx: -0.8, aRx: -0.8, aLz: -0.2, aRz: 0.2, lLx: -1.15, lRx: -0.35, lLe: -0.15, lRe: -0.7 }),
-  celebrate: pose({ aLx: -2.9, aRx: -2.9, aLz: 0.55, aRz: 0.55, headRx: -0.25 }),
+  celebrate: pose({ gripL: 0.05, gripR: 0.05, aLx: -2.9, aRx: -2.9, aLz: 0.55, aRz: 0.55, headRx: -0.25 }),
   delusa: pose({
     torsoRx: 0.42, headRx: 0.5, aLx: 0.32, aRx: 0.32, aLz: 0.06, aRz: 0.06,
     aLe: -0.5, aRe: -0.5, lLe: -0.18, lRe: -0.18, rootY: -0.03,
@@ -1220,6 +1225,8 @@ export class DollAnimator {
       // a passi brevi restano in posizione pronta (shuffle della pallavolo)
       const pump = clamp((sp - 0.42) / 0.35, 0, 1);
       if (st.action === "none" && pump > 0) {
+        target.gripL = lerp(target.gripL, 0.75, pump);
+        target.gripR = lerp(target.gripR, 0.75, pump);
         const armAmp = 0.3 + sp * 0.42;
         target.aLx = lerp(target.aLx, -s * armAmp, pump);
         target.aRx = lerp(target.aRx, s * armAmp, pump);
@@ -1285,6 +1292,8 @@ export class DollAnimator {
     rig.legL.sub.rotation.x = c.lLe;
     rig.legR.group.rotation.x = c.lRx;
     rig.legR.sub.rotation.x = c.lRe;
+    rig.grip.l = c.gripL;
+    rig.grip.r = c.gripR;
 
     // ---- follow-through di code e capelli (azioni sovrapposte) ----
     const swayX = clamp(st.moveZ * 0.4 * Math.min(1, sp + 0.35) + st.velY * 0.08, -0.5, 0.95);

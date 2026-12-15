@@ -26,9 +26,12 @@ type BoneBinding = {
   align: THREE.Quaternion; // porta l'arto a riposo (posa ad A) lungo -Y, come nella bambola
 };
 
+type FingerBinding = { bone: THREE.Bone; rest: THREE.Quaternion; axis: THREE.Vector3; weight: number };
+
 type HeroBinding = {
   root: THREE.Object3D;
   bones: Map<string, BoneBinding>;
+  fingers: Map<"l" | "r", FingerBinding[]>;
   left: "l" | "r"; // suffisso MPFB che sta dalla parte di rig.armL / rig.legL
 };
 
@@ -39,8 +42,11 @@ const LIMB_CHILD: Record<string, string> = {
 };
 const DRIVEN = ["pelvis", "spine_01", "spine_02", "spine_03", "head",
   "upperarm_l", "lowerarm_l", "upperarm_r", "lowerarm_r",
-  "thigh_l", "calf_l", "thigh_r", "calf_r"];
+  "thigh_l", "calf_l", "thigh_r", "calf_r", "foot_l", "foot_r"];
 
+const FOOT_FOLLOW = 0.3; // quota di rotazione dello stinco che passa al piede
+const FINGER_CURL = 1.25; // rad per falange a pugno chiuso
+const curl = new THREE.Quaternion();
 const bindings = new WeakMap<DollRig, HeroBinding>();
 type HeroLoadStatus = { requested: number; loaded: number; failed: number; errors: string[] };
 declare global {
@@ -126,11 +132,32 @@ export async function attachHeroModel(rig: DollRig, cfg?: DollConfig): Promise<v
       }
       bones.set(name, { bone, rest: bone.getWorldQuaternion(new THREE.Quaternion()), align });
     }
+    // dita: asse di chiusura = perpendicolare al dito e al palmo (il palmo guarda l'asse del corpo)
+    const fingers = new Map<"l" | "r", FingerBinding[]>();
+    for (const side of ["l", "r"] as const) {
+      const list: FingerBinding[] = [];
+      const hand = position(`hand_${side}`);
+      const palm = new THREE.Vector3(-Math.sign(hand.x), 0, 0);
+      for (const [finger, weights] of [["index", [0.8, 1, 0.8]], ["middle", [0.9, 1.1, 0.9]], ["ring", [0.9, 1.1, 0.9]],
+        ["pinky", [1, 1.1, 0.9]], ["thumb", [0.3, 0.5, 0.5]]] as const) {
+        weights.forEach((weight, i) => {
+          const name = `${finger}_0${i + 1}_${side}`;
+          const bone = byName.get(name);
+          const child = byName.get(`${finger}_0${i + 2}_${side}`) ?? bone?.children.find((c) => c instanceof THREE.Bone);
+          if (!bone || !child) return;
+          const dir = position(child.name).sub(position(name)).normalize();
+          const worldAxis = new THREE.Vector3().crossVectors(dir, palm).normalize();
+          const rest = bone.getWorldQuaternion(new THREE.Quaternion());
+          list.push({ bone, rest: bone.quaternion.clone(), axis: worldAxis.applyQuaternion(rest.invert()), weight });
+        });
+      }
+      fingers.set(side, list);
+    }
     const left = Math.sign(position("upperarm_l").x) === Math.sign(rig.armL.group.position.x) ? "l" : "r";
 
     rig.root.add(wrapper);
     rig.visual.visible = false;
-    bindings.set(rig, { root: wrapper, bones, left });
+    bindings.set(rig, { root: wrapper, bones, fingers, left });
     syncHeroModel(rig);
     heroLoadStatus.loaded += 1;
     publishHeroStatus();
@@ -146,7 +173,7 @@ export async function attachHeroModel(rig: DollRig, cfg?: DollConfig): Promise<v
 export function syncHeroModel(rig: DollRig): void {
   const binding = bindings.get(rig);
   if (!binding) return;
-  const { root, bones, left } = binding;
+  const { root, bones, fingers, left } = binding;
 
   // salti, piegamenti e inclinazioni del corpo vivono su rig.visual
   root.position.copy(rig.visual.position);
@@ -179,6 +206,14 @@ export function syncHeroModel(rig: DollRig): void {
     aim(`upperarm_${side}`, shoulder);
     aim(`lowerarm_${side}`, shoulder.clone().multiply(arm.sub.quaternion));
     aim(`thigh_${side}`, leg.group.quaternion);
-    aim(`calf_${side}`, leg.group.quaternion.clone().multiply(leg.sub.quaternion));
+    const calf = leg.group.quaternion.clone().multiply(leg.sub.quaternion);
+    aim(`calf_${side}`, calf);
+    // il piede non segue rigidamente lo stinco: resta quasi in piano e la punta si distende in volo
+    const foot = identity.clone().slerp(calf, FOOT_FOLLOW);
+    aim(`foot_${side}`, foot);
+    const grip = side === left ? rig.grip.l : rig.grip.r;
+    for (const f of fingers.get(side) ?? []) {
+      f.bone.quaternion.copy(f.rest).multiply(curl.setFromAxisAngle(f.axis, FINGER_CURL * grip * f.weight));
+    }
   }
 }
