@@ -398,7 +398,7 @@ for m in (material("VD_Skin", (0.62, 0.33, 0.21), 0.45), material("VD_Kit", (0.0
           material("VD_EyeWhite", (0.80, 0.78, 0.76), 0.2), material("VD_Lip", (0.50, 0.11, 0.09), 0.25),
           material("VD_Brow", (0.035, 0.015, 0.008), 0.6), material("VD_Iris", (0.17, 0.065, 0.018), 0.15),
           material("VD_Pupil", (0.004, 0.003, 0.002), 0.1), material("VD_Glint", (1.0, 1.0, 1.0), 0.05),
-          material("VD_Freckle", (0.34, 0.16, 0.09), 0.5)):
+          material("VD_Freckle", (0.47, 0.24, 0.14), 0.5)):
     human.data.materials.append(m)
 
 def marked(name):
@@ -566,13 +566,13 @@ for centre, radius in eye_centres:
 
 # lentiggini: piccoli dischi su guance e naso, in unita D dall'occhio (u verso il naso, v verso il basso).
 # Nel GLB sono una mesh a parte: il gioco la tiene solo se il Camerino le attiva.
-FRECKLES = ((-0.25, -0.55, 1.0), (0.05, -0.62, 0.8), (0.30, -0.50, 1.1), (0.55, -0.58, 0.9), (0.12, -0.80, 1.0),
-            (0.40, -0.78, 0.8), (-0.12, -0.78, 0.9), (0.70, -0.72, 1.0), (0.22, -0.95, 0.8), (0.50, -0.95, 1.1),
-            (-0.35, -0.72, 0.8), (0.62, -0.45, 0.9), (0.85, -0.55, 1.0), (0.32, -0.68, 0.7))
+FRECKLES = ((-0.45, -0.45, 1.0), (-0.25, -0.40, 0.8), (-0.05, -0.38, 1.0), (0.15, -0.42, 0.8), (-0.35, -0.62, 0.9),
+            (-0.15, -0.58, 1.0), (0.05, -0.60, 0.8), (0.22, -0.55, 0.9), (-0.55, -0.58, 0.8), (-0.62, -0.42, 0.7),
+            (0.36, -0.40, 0.8), (0.43, -0.30, 0.7), (0.47, -0.44, 0.7), (-0.28, -0.76, 0.7))
 for centre, radius in eye_centres:
     side = 1 if centre.x > 0 else -1
     for u, v, k in FRECKLES:
-        disc("VD_freckle", centre.x - side * u * D, centre.z + v * D, 0.03 * D * k, 0.0008, 8, 8)
+        disc("VD_freckle", centre.x - side * u * D, centre.z + v * D, 0.022 * D * k, 0.0008, 8, 8)
 
 ca, cb, up = pt["vd_corner_a"], pt["vd_corner_b"], pt["vd_lid_up"]
 inner, outer = sorted((ca, cb), key=lambda p: abs(p.x))
