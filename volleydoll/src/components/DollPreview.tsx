@@ -85,8 +85,10 @@ export default function DollPreview({ cfg, face, zoomFace = false }: { cfg: Doll
       // la vista segue il viso della bambola corrente (cambia con altezza e testa)
       const m = rigRef.current?.metrics;
       if (zoomRef.current && m) {
-        wantLook.set(0, m.headCenterY - m.headR * 0.12, 0);
-        wantPos.set(0, wantLook.y + m.headR * 0.18, m.headR * 6.2);
+        // proporzioni del modello umanoide (in scala sulla statura), non della testa della bambola procedurale
+        const h = m.totalHeight;
+        wantLook.set(0, h * 0.925, 0);
+        wantPos.set(0, h * 0.935, h * 0.3);
       } else {
         wantPos.copy(FAR.pos);
         wantLook.copy(FAR.look);

@@ -142,7 +142,8 @@ function paint(cfg: DollConfig): Record<string, THREE.Color | undefined> {
     VD_Skin: new THREE.Color(skin.r / base.r, skin.g / base.g, skin.b / base.b),
   };
   if (cfg.face.eyeColor !== defaultDoll().face.eyeColor) palette.VD_Iris = color(cfg.face.eyeColor);
-  palette.VD_Freckle = color(cfg.skin).multiplyScalar(0.62);
+  // le lentiggini seguono il tono della pelle: il loro colore di base si moltiplica per lo stesso rapporto
+  palette.VD_Freckle = palette.VD_Skin;
   if (cfg.hair.color !== HAIR_COLORS[4] || !champion) {
     palette.VD_Hair = color(cfg.hair.color);
     palette.VD_HairDark = color(cfg.hair.color).multiplyScalar(0.62);
@@ -188,7 +189,10 @@ export function applyRoster(model: THREE.Object3D, cfg: DollConfig): void {
         side: source.side,
       });
       const tint = palette[source.name];
-      if (tint) toon.color.copy(tint);
+      if (tint) {
+        if (source.name === "VD_Freckle") toon.color.multiply(tint);
+        else toon.color.copy(tint);
+      }
       if (source.name === "VD_Number") {
         toon.map = number;
         toon.color.set("#ffffff");

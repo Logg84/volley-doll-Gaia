@@ -398,7 +398,7 @@ for m in (material("VD_Skin", (0.62, 0.33, 0.21), 0.45), material("VD_Kit", (0.0
           material("VD_EyeWhite", (0.80, 0.78, 0.76), 0.2), material("VD_Lip", (0.50, 0.11, 0.09), 0.25),
           material("VD_Brow", (0.035, 0.015, 0.008), 0.6), material("VD_Iris", (0.17, 0.065, 0.018), 0.15),
           material("VD_Pupil", (0.004, 0.003, 0.002), 0.1), material("VD_Glint", (1.0, 1.0, 1.0), 0.05),
-          material("VD_Freckle", (0.47, 0.24, 0.14), 0.5)):
+          material("VD_Freckle", (0.33, 0.15, 0.08), 0.5)):
     human.data.materials.append(m)
 
 def marked(name):
@@ -572,7 +572,7 @@ FRECKLES = ((-0.45, -0.45, 1.0), (-0.25, -0.40, 0.8), (-0.05, -0.38, 1.0), (0.15
 for centre, radius in eye_centres:
     side = 1 if centre.x > 0 else -1
     for u, v, k in FRECKLES:
-        disc("VD_freckle", centre.x - side * u * D, centre.z + v * D, 0.022 * D * k, 0.0008, 8, 8)
+        disc("VD_freckle", centre.x - side * u * D, centre.z + v * D, 0.026 * D * k, 0.0008, 8, 8)
 
 ca, cb, up = pt["vd_corner_a"], pt["vd_corner_b"], pt["vd_lid_up"]
 inner, outer = sorted((ca, cb), key=lambda p: abs(p.x))
