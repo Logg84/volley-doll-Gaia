@@ -570,11 +570,27 @@ for side in (-1, 1):
                  (side * (abs(outer.x) + 0.04 * D), outer.z + 0.025 * D), 20)
     strip("VD_lash", lash, [D * (0.022 + 0.050 * i / 19) for i in range(20)], 0.0018, 4, 2)
 
-bpy.ops.object.select_all(action="DESELECT")
-for o in decor + [human]:
-    o.select_set(True)
-bpy.context.view_layer.objects.active = human
-bpy.ops.object.join()
+# Occhi, sopracciglia e ciglia restano mesh a se nel GLB (non si fondono piu nel corpo):
+# il gioco puo colorarle, nasconderle o scalarle senza toccare la pelle. Le mesh della
+# stessa famiglia si uniscono tra loro; il peso e il solo osso della testa, come prima.
+# I gruppi si calcolano PRIMA di unire: dopo il join gli oggetti assorbiti non esistono piu.
+FACE_PARTS = (("VD_Eyes", ("VD_iris", "VD_pupil", "VD_glint")),
+              ("VD_Brows", ("VD_brow",)),
+              ("VD_Lashes", ("VD_lash",)))
+face_groups = [(name, [o for o in decor if o.name.startswith(prefixes)]) for name, prefixes in FACE_PARTS]
+assert sum(len(parts) for _, parts in face_groups) == len(decor), "mesh del viso non assegnate a una famiglia"
+face_parts = []
+for name, parts in face_groups:
+    assert parts, f"nessuna mesh per {name}"
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in parts:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = parts[0]
+    if len(parts) > 1:
+        bpy.ops.object.join()
+    parts[0].name = name
+    parts[0].data.name = name
+    face_parts.append(parts[0])
 is_eye = None
 
 
@@ -1357,6 +1373,7 @@ skin_to_rig(human)
 optional = [join([socks], "VD_Opt_Socks"), join([pads], "VD_Opt_Pads"),
             join(numbers, "VD_Number"), join([cap], "VD_Hair_Cap")]
 optional += [join(group, "VD_Hair_" + name) for name, group in styles.items()]
+optional += face_parts  # VD_Eyes, VD_Brows, VD_Lashes: skinnate e esportate come mesh separate
 for ob in optional:
     skin_to_rig(ob)
 # nei render compare il solo campione; le altre acconciature restano nel GLB
