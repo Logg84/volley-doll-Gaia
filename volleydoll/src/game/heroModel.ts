@@ -113,7 +113,7 @@ export async function attachHeroModel(rig: DollRig, cfg?: DollConfig): Promise<v
     model.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         // i capelli sono ~26 mila triangoli per atleta: proiettarne l'ombra raddoppia il costo senza effetto visibile
-        object.castShadow = !object.name.startsWith("VD_Hair");
+        object.castShadow = !object.name.startsWith("VD_Hair") && !object.name.startsWith("VD_Face");
         // niente auto-ombra: sulla mesh skinnata produce strisce e chiazze (shadow acne)
         object.receiveShadow = false;
         object.frustumCulled = true;
