@@ -113,10 +113,14 @@ export async function attachHeroModel(rig: DollRig, cfg?: DollConfig): Promise<v
     model.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         // i capelli sono ~26 mila triangoli per atleta: proiettarne l'ombra raddoppia il costo senza effetto visibile
-        object.castShadow = !object.name.startsWith("VD_Hair");
+        const facePart = /^VD_(Eyes|Brows|Lashes)$/.test(object.name);
+        // anche occhi, sopracciglia e ciglia non proiettano ombra: sul viso non si vedrebbe e costa 3 disegni in piu per atleta
+        object.castShadow = !object.name.startsWith("VD_Hair") && !facePart;
         // niente auto-ombra: sulla mesh skinnata produce strisce e chiazze (shadow acne)
         object.receiveShadow = false;
-        object.frustumCulled = true;
+        // occhi, sopracciglia e ciglia sono piccoli e seguono la testa: la sfera di ingombro calcolata
+        // in posa di riposo non li seguirebbe nei tuffi, quindi li lascio sempre in lista di disegno
+        object.frustumCulled = !facePart;
       }
     });
 
