@@ -69,6 +69,7 @@ function paint(cfg: DollConfig): Record<string, THREE.Color | undefined> {
   const palette: Record<string, THREE.Color | undefined> = {
     VD_Skin: new THREE.Color(skin.r / base.r, skin.g / base.g, skin.b / base.b),
   };
+  if (cfg.face.eyeColor !== defaultDoll().face.eyeColor) palette.VD_Iris = color(cfg.face.eyeColor);
   if (cfg.hair.color !== HAIR_COLORS[4] || !champion) {
     palette.VD_Hair = color(cfg.hair.color);
     palette.VD_HairDark = color(cfg.hair.color).multiplyScalar(0.62);
