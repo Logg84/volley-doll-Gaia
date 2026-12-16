@@ -1,0 +1,41 @@
+name: Archive visual review evidence
+
+on:
+  push:
+    branches:
+      - docs/visual-review-evidence-dec-2026
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+      - name: Download verified visual artifacts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/main-review /tmp/candidate-review docs/visual-review/assets
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/${{ github.repository }}/actions/artifacts/16696581870/zip -o /tmp/main.zip
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/${{ github.repository }}/actions/artifacts/16685848804/zip -o /tmp/candidate.zip
+          unzip -q /tmp/main.zip -d /tmp/main-review
+          unzip -q /tmp/candidate.zip -d /tmp/candidate-review
+          find /tmp/main-review -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) -exec cp {} docs/visual-review/assets/ \;
+          find /tmp/candidate-review -type f \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' \) -exec cp {} docs/visual-review/assets/ \;
+          test -n "$(find docs/visual-review/assets -type f | head -1)"
+          find docs/visual-review/assets -type f -printf '%f %s bytes\n' | sort
+      - name: Commit evidence to branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/visual-review/assets
+          git commit -m "docs: add visual review evidence"
+          git push
