@@ -1074,21 +1074,33 @@ const POSES: Record<string, Pose> = {
     aLe: -0.55, aRe: -0.55, lLe: -0.1, lRe: -0.1,
   }),
   air: pose({ gripL: 0.1, gripR: 0.1, aLx: -2.4, aRx: -2.2, aLz: 0.35, aRz: 0.35, lLx: -0.5, lRx: 0.3, lLe: -0.9 }),
-  // --- bagher: anticipazione (carica) → piattaforma → (segue fusione a idle) ---
+  // --- bagher: piattaforma gia formata davanti, ginocchia piegate → sale al contatto ---
   bagherWind: pose({
-    gripL: 0.6, gripR: 0.6, torsoRx: 0.48, aLx: 0.28, aRx: 0.28, aLz: -0.02, aRz: 0.02,
-    aLe: -0.5, aRe: -0.5, lLx: 0.26, lRx: 0.2, lLe: -0.55, lRe: -0.55, rootY: -0.11,
+    gripL: 0.95, gripR: 0.95, torsoRx: 0.42, aLx: -0.78, aRx: -0.78, aLz: -0.2, aRz: 0.2,
+    aLe: -0.12, aRe: -0.12, lLx: 0.34, lRx: -0.2, lLe: -0.85, lRe: -0.85, rootY: -0.13,
   }),
-  bagher: pose({ gripL: 0.95, gripR: 0.95, torsoRx: 0.35, aLx: -1.15, aRx: -1.15, aLz: -0.28, aRz: 0.28, aLe: -0.1, aRe: -0.1, lLx: 0.3, lRx: -0.25, lLe: -0.5, lRe: -0.5, rootY: -0.06 }),
-  // --- palleggio: carica bassa → tocco sopra la testa ---
+  bagher: pose({
+    gripL: 0.95, gripR: 0.95, torsoRx: 0.36, aLx: -1.22, aRx: -1.22, aLz: -0.28, aRz: 0.28,
+    aLe: -0.1, aRe: -0.1, lLx: 0.36, lRx: -0.26, lLe: -0.8, lRe: -0.8, rootY: -0.1,
+  }),
+  // --- palleggio: mani davanti alla fronte, gomiti piegati → distensione verso l'alto ---
   palleggioWind: pose({
-    gripL: 0.15, gripR: 0.15, torsoRx: 0.3, aLx: -0.55, aRx: -0.55, aLz: 0.14, aRz: 0.14,
-    aLe: -0.75, aRe: -0.75, lLe: -0.35, lRe: -0.35, rootY: -0.07,
+    gripL: 0.15, gripR: 0.15, torsoRx: 0.14, aLx: -1.75, aRx: -1.75, aLz: 0.2, aRz: 0.2,
+    aLe: -1.45, aRe: -1.45, lLe: -0.5, lRe: -0.5, rootY: -0.09,
   }),
-  palleggio: pose({ gripL: 0.05, gripR: 0.05, torsoRx: -0.05, aLx: -2.3, aRx: -2.3, aLz: 0.3, aRz: 0.3, aLe: -0.6, aRe: -0.6, rootY: -0.03 }),
+  palleggio: pose({
+    gripL: 0.05, gripR: 0.05, torsoRx: -0.08, aLx: -2.55, aRx: -2.55, aLz: 0.24, aRz: 0.24,
+    aLe: -0.18, aRe: -0.18, lLe: -0.04, lRe: -0.04, rootY: 0.0,
+  }),
   // --- schiacciata: carica → colpo → follow-through ---
-  schiacciataWind: pose({ gripL: 0.1, gripR: 0.1, torsoRx: -0.3, aRx: 0.85, aRz: 0.5, aRe: 0, aLx: -2.6, aLz: 0.3, rootY: 0 }),
-  schiacciataHit: pose({ gripL: 0, gripR: 0, torsoRx: 0.42, aRx: -3.05, aRz: 0.12, aRe: 0, aLx: -0.6, aLz: 0.4, rootY: 0 }),
+  schiacciataWind: pose({
+    gripL: 0.1, gripR: 0.1, torsoRx: -0.34, torsoRz: -0.1, aRx: -1.35, aRz: 1.05, aRe: -1.65,
+    aLx: -2.35, aLz: 0.3, aLe: -0.15, lLx: -0.22, lRx: 0.12, lLe: -0.65, lRe: -0.4, rootY: 0,
+  }),
+  schiacciataHit: pose({
+    gripL: 0, gripR: 0, torsoRx: 0.38, torsoRz: 0.08, aRx: -3.0, aRz: 0.12, aRe: -0.04,
+    aLx: -0.85, aLz: 0.38, aLe: -0.55, lLx: -0.1, lRx: 0.18, lLe: -0.5, lRe: -0.3, rootY: 0,
+  }),
   schiacciataFollow: pose({ torsoRx: 0.62, aRx: -1.7, aRz: 0.38, aRe: -0.25, aLx: -0.35, aLz: 0.35, torsoRz: 0.14, rootY: 0 }),
   // --- battuta: palla alzata → braccio caricato → colpo → follow-through ---
   battutaHold: pose({
@@ -1163,6 +1175,7 @@ export class DollAnimator {
     if (st.action === "scivolata") base = POSES.scivolata;
     else if (st.action === "celebrate") base = POSES.celebrate;
     else if (st.action === "delusa") base = POSES.delusa;
+    else if (st.airborne && st.action === "schiacciata") base = POSES.schiacciataWind; // salita: braccio caricato
     else if (st.airborne) base = POSES.air;
     else if (st.action === "bagher") base = POSES.bagher;
     else if (st.action === "palleggio") base = POSES.palleggio;
