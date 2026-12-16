@@ -107,8 +107,8 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
     }
   };
 
-  // ---- fotocamera (posteriore, con fallback frontale) + modello + loop ----
-  const startCam = useCallback(async () => {
+  // ---- fotocamera selezionabile (frontale/posteriore) + modello + loop ----
+  const startCam = useCallback(async (preferred: "user" | "environment" = "environment") => {
     deadRef.current = false;
     setCamError("");
     if (!cameraSupported()) {
@@ -117,14 +117,15 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
     }
     let stream: MediaStream | null = null;
     try {
-      stream = await openCamera("environment");
-      frontRef.current = false;
-      setFront(false);
+      stream = await openCamera(preferred);
+      frontRef.current = preferred === "user";
+      setFront(frontRef.current);
     } catch {
       try {
-        stream = await openCamera("user");
-        frontRef.current = true;
-        setFront(true);
+        const fallback = preferred === "user" ? "environment" : "user";
+        stream = await openCamera(fallback);
+        frontRef.current = fallback === "user";
+        setFront(frontRef.current);
       } catch (e) {
         const name = (e as DOMException)?.name ?? "";
         setCamError(
@@ -158,6 +159,17 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
     v.srcObject = stream;
     await v.play().catch(() => {});
   }, []);
+
+  const switchCamera = useCallback(() => {
+    const nextFacing = frontRef.current ? "environment" : "user";
+    releaseAll();
+    stopCamera(streamRef.current);
+    streamRef.current = null;
+    gesturesRef.current.clearPose();
+    lastVideoT.current = -1;
+    setUi("wait");
+    startCam(nextFacing);
+  }, [startCam]);
 
   useEffect(() => {
     startCam();
@@ -324,6 +336,7 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
         <span className={`dot ${ui}`} />
         <span className="txt">{statusText}</span>
         <button className="mbtn" onClick={() => gesturesRef.current.recalibrate()} title="Ricalibra la posizione di riposo">↺</button>
+        <button className="mbtn" onClick={switchCamera} title={front ? "Passa alla fotocamera posteriore" : "Passa alla fotocamera frontale"} aria-label="Cambia fotocamera">⇄</button>
         <button className="mbtn" onClick={() => setShowHelp((v) => !v)} title="Legenda dei gesti">?</button>
         <button className="mbtn close" onClick={onClose} title="Spegni la modalità telecamera">×</button>
       </div>
