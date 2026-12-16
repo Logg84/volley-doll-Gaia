@@ -11,8 +11,9 @@
     "test:motion": "tsx scripts/test-motion.ts",
     "test:mocap": "tsx scripts/test-mocap.ts",
     "test:ai": "tsx scripts/test-ai.ts",
-    "test": "npm run test:rules && npm run test:motion && npm run test:mocap && npm run test:ai && npm run test:input",
-    "test:input": "tsx scripts/test-input.ts"
+    "test": "npm run test:rules && npm run test:motion && npm run test:mocap && npm run test:ai && npm run test:input && npm run test:face",
+    "test:input": "tsx scripts/test-input.ts",
+    "test:face": "tsx scripts/test-face.ts"
   },
   "dependencies": {
     "@types/three": "^0.187.0",

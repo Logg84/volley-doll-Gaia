@@ -1,12 +1,19 @@
 "use client";
 // ============ Anteprima 3D della bambola (trascinabile) ============
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { buildDoll, disposeDoll, applyPhotoFace, hasPhotoFace, clearPhotoFace } from "@/game/doll";
 import type { DollConfig } from "@/game/types";
 import { attachHeroModel, syncHeroModel } from "@/game/heroModel";
 
-export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: string | null }) {
+/** zoomFace: valore proposto dal Camerino (es. scheda Viso); il pulsante lo puo cambiare a mano. */
+export default function DollPreview({ cfg, face, zoomFace = false }: { cfg: DollConfig; face?: string | null; zoomFace?: boolean }) {
+  const [manual, setManual] = useState<boolean | null>(null);
+  const zoomed = manual ?? zoomFace;
+  const zoomRef = useRef(zoomed);
+  zoomRef.current = zoomed;
+  // cambiando scheda si torna alla proposta automatica
+  useEffect(() => setManual(null), [zoomFace]);
   const mountRef = useRef<HTMLDivElement>(null);
   const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
@@ -47,6 +54,13 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
     camera.position.set(0, 1.24, 4.05);
     camera.lookAt(0, 1.04, 0);
 
+    // zoom sul viso: la camera scivola verso il volto e la bambola si gira di fronte
+    const FAR = { pos: new THREE.Vector3(0, 1.24, 4.05), look: new THREE.Vector3(0, 1.04, 0) };
+    const viewPos = FAR.pos.clone();
+    const viewLook = FAR.look.clone();
+    const wantPos = new THREE.Vector3();
+    const wantLook = new THREE.Vector3();
+
     let raf = 0;
     let lastNow = performance.now();
     let t = 0;
@@ -68,8 +82,28 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
       lastNow = now;
       t += dt;
       const rig = rigRef.current;
+      // la vista segue il viso della bambola corrente (cambia con altezza e testa)
+      const m = rigRef.current?.metrics;
+      if (zoomRef.current && m) {
+        // proporzioni del modello umanoide (in scala sulla statura), non della testa della bambola procedurale
+        const h = m.totalHeight;
+        wantLook.set(0, h * 0.925, 0);
+        wantPos.set(0, h * 0.935, h * 0.3);
+      } else {
+        wantPos.copy(FAR.pos);
+        wantLook.copy(FAR.look);
+      }
+      const ease = 1 - Math.exp(-dt * 7);
+      viewPos.lerp(wantPos, ease);
+      viewLook.lerp(wantLook, ease);
+      camera.position.copy(viewPos);
+      camera.lookAt(viewLook);
       if (rig) {
-        if (!dragRef.current.on) rotRef.current += dt * 0.35;
+        if (zoomRef.current && !dragRef.current.on) {
+          // di fronte (multiplo di un giro) e ferma, per poter giudicare le modifiche
+          const turn = Math.PI * 2;
+          rotRef.current += (Math.round(rotRef.current / turn) * turn - rotRef.current) * ease;
+        } else if (!dragRef.current.on) rotRef.current += dt * 0.35;
         rig.root.rotation.y = rotRef.current;
         // posa da provino: rilassata, gomiti morbidi
         rig.armL.group.rotation.x = -0.32 + Math.sin(t * 1.1) * 0.05;
@@ -150,6 +184,9 @@ export default function DollPreview({ cfg, face }: { cfg: DollConfig; face?: str
 
   return (
     <div className="preview-box" ref={mountRef}>
+      <button type="button" className="preview-zoom" onClick={() => setManual(!zoomed)}>
+        {zoomed ? "🔍 Figura intera" : "🔍 Zoom viso"}
+      </button>
       <div className="preview-hint">Trascina per ruotare la bambola</div>
     </div>
   );

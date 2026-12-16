@@ -3,7 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { clone } from "three/addons/utils/SkeletonUtils.js";
 import type { DollRig } from "./doll";
 import type { DollConfig } from "./types";
-import { applyRoster, pruneHair } from "./heroRoster";
+import { applyFace, applyRoster, pruneHair } from "./heroRoster";
 
 // Modello precedente, mantenuto solo come fallback di confronto (?hero=legacy).
 // Pin to the exact PR19 commit that publishes mpfb_candidate.glb.
@@ -109,11 +109,14 @@ export async function attachHeroModel(rig: DollRig, cfg?: DollConfig): Promise<v
     // Solo il modello roster e personalizzabile: quello in produzione resta com'e.
     const roster = model.getObjectByName("VD_Number") ? cfg : undefined;
     // Il roster contiene tutte le acconciature: tengo solo quelle di questa atleta.
-    if (roster) pruneHair(model, roster);
+    if (roster) {
+      pruneHair(model, roster);
+      applyFace(model, roster.face);
+    }
     model.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         // i capelli sono ~26 mila triangoli per atleta: proiettarne l'ombra raddoppia il costo senza effetto visibile
-        const facePart = /^VD_(Eyes|Brows|Lashes)$/.test(object.name);
+        const facePart = /^VD_(Eyes|Brows|Lashes|Freckles)(_\d+)?$/.test(object.name);
         // anche occhi, sopracciglia e ciglia non proiettano ombra: sul viso non si vedrebbe e costa 3 disegni in piu per atleta
         object.castShadow = !object.name.startsWith("VD_Hair") && !facePart;
         // niente auto-ombra: sulla mesh skinnata produce strisce e chiazze (shadow acne)
