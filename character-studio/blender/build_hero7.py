@@ -257,6 +257,8 @@ def optional_delta(name):
         return None
 
 
+_dir = os.path.dirname(TargetService.target_full_path("mouth-angles-up"))
+print("OPZ-ELENCO", _dir, sorted(f.replace(".target.gz", "") for f in os.listdir(_dir)))
 touch = np.zeros_like(BASE)
 for n, w_ in FACE_TOUCH:
     d_ = optional_delta(n)
