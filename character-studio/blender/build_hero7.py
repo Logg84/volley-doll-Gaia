@@ -759,6 +759,17 @@ for f in bm.faces:
     elif abs(c.x) > 0.07 and c.z < neck.z - 0.17 and abs(c.y - y_side) < 0.022 and abs(f.normal.x) > 0.6:
         idx = 1
     f.material_index = idx
+# scollo: i vertici del bordo seguono la media dei vicini sul bordo (niente dentellatura)
+neck_edge = [v for v in bm.verts if v.is_boundary and abs(v.co.x) < 0.2 and v.co.z > neck.z - 0.2]
+for _ in range(12):
+    new_pos = {}
+    for v in neck_edge:
+        nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+        if len(nb) == 2:
+            new_pos[v] = (nb[0].co + nb[1].co) / 2
+    for v, p_ in new_pos.items():
+        v.co = v.co.lerp(p_, 0.5)
+bm.normal_update()
 inflate(bm, 0.011, smooth_iter=40, floor_=0.3)
 # coppa sportiva: il davanti del busto e disteso, senza rilievi anatomici
 chest = [v for v in bm.verts if neck.z - 0.32 < v.co.z < neck.z - 0.10 and abs(v.co.x) < 0.16
@@ -822,7 +833,33 @@ socks = leg_band("VD_Socks", 0.075, sock_top, 0.004, [sock_mat, azure_mat, coral
                  ((sock_top - 0.028, sock_top - 0.016, 1), (sock_top - 0.050, sock_top - 0.040, 2)), 0)
 pads = leg_band("VD_KneePads", knee_z - 0.062, knee_z + 0.068, 0.011, [pad_mat, azure_mat],
                 ((knee_z - 0.062, knee_z - 0.048, 1), (knee_z + 0.054, knee_z + 0.068, 1)), 3)
-garments = [jersey, shorts, socks, pads]
+
+
+def forearm_sleeve(side):
+    bm = source_bm()
+    dl = bm.verts.layers.deform.verify()
+    a_, b_ = head_of("lowerarm_" + side), tail_of("lowerarm_" + side)
+    d_ = (b_ - a_).normalized()
+    L_ = (b_ - a_).length
+    t0, t1 = 0.30, 0.88
+    zone = lambda f: bone_of(f.verts[0], dl).startswith("lowerarm")
+    for t in (t0, t1, t0 + 0.07):
+        cut_plane(bm, a_ + d_ * L_ * t, d_, zone)
+
+    def outside(f):
+        c = f.calc_center_median()
+        t = (c - a_).dot(d_) / L_
+        return not (t0 < t < t1 and bone_of(f.verts[0], dl).startswith("lowerarm"))
+    drop(bm, outside)
+    for f in bm.faces:
+        t = (f.calc_center_median() - a_).dot(d_) / L_
+        f.material_index = 1 if t < t0 + 0.07 else 0
+    inflate(bm, 0.006, 2)
+    return make_object("VD_Sleeve_" + side.upper(), bm, [sock_mat, azure_mat])
+
+
+sleeves = [forearm_sleeve("l"), forearm_sleeve("r")]
+garments = [jersey, shorts, socks, pads] + sleeves
 
 
 # ----- numero di maglia -----
@@ -885,7 +922,7 @@ def number(name, y_from, direction, z, size, lift):
 
 chest_z = neck.z - 0.19
 numbers = [number("VD_Number_Front", -1.0, 1, chest_z - 0.035, 0.12, 0.005),
-           number("VD_Number_Back", 1.0, -1, chest_z - 0.015, 0.20, 0.005)]
+           number("VD_Number_Back", 1.0, -1, chest_z - 0.065, 0.17, 0.005)]
 
 
 def transfer_weights(ob, source):
@@ -1148,7 +1185,7 @@ for i in range(36):
     inner = i % 2
     r = 0.55 if inner else 1.0
     off = Vector((math.cos(a) * r, 0, math.sin(a) * r))
-    length = 1.18 + rnd.uniform(-0.08, 0.08)
+    length = 0.90 + rnd.uniform(-0.06, 0.06)
     path = [TIE + off * 0.012,
             TIE + Vector((0, 0.060, 0.028)) + off * 0.030,
             TIE + Vector((0, 0.105, -0.050 * length)) + off * 0.046,
