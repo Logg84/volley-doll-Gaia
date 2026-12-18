@@ -242,7 +242,28 @@ STYLE = (("head-oval", 0.5), ("head-invertedtriangular", 0.25), ("l-eye-corner2-
          ("mouth-angles-up", 1.0), ("l-ear-wing-decr", 0.8), ("r-ear-wing-decr", 0.8),
          ("l-ear-scale-decr", 0.4), ("r-ear-scale-decr", 0.4), ("nose-point-width-decr", 0.3), ("neck-scale-horiz-decr", 0.3),
          ("chin-prominent-decr", 0.1))
-STYLED = BASE + sum(w * delta(n) for n, w in STYLE)
+# ritocchi facoltativi del viso (giro 2): se un target manca nella build, si salta e lo si stampa
+FACE_TOUCH = (("l-eye-bag-decr", 0.9), ("r-eye-bag-decr", 0.9),
+              ("l-cheek-volume-incr", 0.35), ("r-cheek-volume-incr", 0.35),
+              ("l-cheek-bones-incr", 0.30), ("r-cheek-bones-incr", 0.30),
+              ("mouth-upperlip-protrusion-decr", 0.55), ("mouth-lowerlip-protrusion-decr", 0.45),
+              ("mouth-protrusion-in", 0.30))
+
+
+def optional_delta(name):
+    try:
+        return delta(name)
+    except AssertionError:
+        return None
+
+
+touch = np.zeros_like(BASE)
+for n, w_ in FACE_TOUCH:
+    d_ = optional_delta(n)
+    print("OPZ", n, "applicato" if d_ is not None else "NON TROVATO")
+    if d_ is not None:
+        touch += w_ * d_
+STYLED = BASE + sum(w * delta(n) for n, w in STYLE) + touch
 
 
 def shaped(w):
