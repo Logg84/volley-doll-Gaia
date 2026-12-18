@@ -246,8 +246,8 @@ STYLE = (("head-oval", 0.5), ("head-invertedtriangular", 0.25), ("l-eye-corner2-
 FACE_TOUCH = (("l-eye-bag-decr", 0.9), ("r-eye-bag-decr", 0.9),
               ("l-cheek-volume-incr", 0.35), ("r-cheek-volume-incr", 0.35),
               ("l-cheek-bones-incr", 0.30), ("r-cheek-bones-incr", 0.30),
-              ("mouth-upperlip-protrusion-decr", 0.55), ("mouth-lowerlip-protrusion-decr", 0.45),
-              ("mouth-protrusion-in", 0.30))
+              ("mouth-scale-depth-decr", 0.60), ("mouth-philtrum-volume-decr", 0.40),
+              ("mouth-trans-backward", 0.30), ("mouth-cupidsbow-incr", 0.30))
 
 
 def optional_delta(name):
