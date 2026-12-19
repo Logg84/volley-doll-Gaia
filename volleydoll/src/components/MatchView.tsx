@@ -34,9 +34,29 @@ export default function MatchView() {
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
   const canFs = typeof document !== "undefined" && !!document.documentElement.requestFullscreen;
+  // Orizzontale riempie la TV in mirroring: dove il browser lo consente (Android,
+  // solo in schermo intero) blocca l'orientamento; su iPhone resta la rotazione manuale.
+  const lockLandscape = (on: boolean) => {
+    const o = (typeof screen !== "undefined" ? screen.orientation : undefined) as
+      | (ScreenOrientation & { lock?: (o: string) => Promise<void> })
+      | undefined;
+    try {
+      if (on) void o?.lock?.("landscape")?.catch(() => {});
+      else o?.unlock?.();
+    } catch {
+      /* non supportato */
+    }
+  };
   const toggleFs = () => {
-    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-    else document.documentElement.requestFullscreen?.().catch(() => {});
+    if (document.fullscreenElement) {
+      lockLandscape(false);
+      document.exitFullscreen().catch(() => {});
+    } else {
+      document.documentElement
+        .requestFullscreen?.()
+        .then(() => lockLandscape(true))
+        .catch(() => {});
+    }
   };
 
   useEffect(() => {

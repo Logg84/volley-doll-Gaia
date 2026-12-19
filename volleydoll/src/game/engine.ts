@@ -12,6 +12,7 @@ import { InputSystem, type ActionKey } from "./input";
 import { TeamBrain, aimAwayFromDefenders, type AIHandle, type AIWorld } from "./ai";
 import { Sound } from "./audio";
 import { clamp, damp } from "./rng";
+import { CAM_BASE, fitCamera, type CamFit } from "./camFit";
 
 // angolo più corto da a a b, normalizzato in [-π, π)
 const wrapAngle = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -324,6 +325,9 @@ export class GameEngine {
     const h = this.canvas.clientHeight || window.innerHeight;
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h;
+    // verticale/orizzontale: tieni nel quadro tutta la larghezza del campo
+    this.camFit = fitCamera(w / h);
+    this.camera.fov = this.camFit.fov;
     this.camera.updateProjectionMatrix();
   };
 
@@ -1293,6 +1297,7 @@ export class GameEngine {
   // ---------------- camera ----------------
   private camPos = new THREE.Vector3(0, 4, -14);
   private camLook = new THREE.Vector3(0, 1, 0);
+  private camFit: CamFit = { fov: CAM_BASE.fov, dolly: 0, lift: 0 };
 
   private updateCamera(dt: number) {
     const u = this.userEntity;
@@ -1301,8 +1306,8 @@ export class GameEngine {
     // non alla giocatrice → inquadra il campo intero, rete al centro, spazio sopra per l'arco
     const targetPos = new THREE.Vector3(
       THREE.MathUtils.clamp(u.pos.x * 0.55, -3, 3),
-      Math.max(6.6, u.pos.y + 6.2),
-      side * (COURT.halfLength + 7.0),
+      Math.max(CAM_BASE.height, u.pos.y + 6.2) + this.camFit.lift,
+      side * (COURT.halfLength + CAM_BASE.backOffset + this.camFit.dolly),
     );
     // punto guardato: un filo sopra il nastro della rete, centro campo —
     // lascia aria sopra la rete per leggere l'arco della palla

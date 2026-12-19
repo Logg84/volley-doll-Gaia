@@ -9,9 +9,10 @@
     "typecheck": "tsc --noEmit",
     "test:rules": "tsx scripts/test-rules.ts",
     "test:motion": "tsx scripts/test-motion.ts",
+    "test:camfit": "tsx scripts/test-camfit.ts",
     "test:mocap": "tsx scripts/test-mocap.ts",
     "test:ai": "tsx scripts/test-ai.ts",
-    "test": "npm run test:rules && npm run test:motion && npm run test:mocap && npm run test:ai && npm run test:input && npm run test:face && npm run test:anim",
+    "test": "npm run test:rules && npm run test:motion && npm run test:camfit && npm run test:mocap && npm run test:ai && npm run test:input && npm run test:face && npm run test:anim",
     "test:input": "tsx scripts/test-input.ts",
     "test:face": "tsx scripts/test-face.ts",
     "test:anim": "tsx scripts/test-anim.ts"

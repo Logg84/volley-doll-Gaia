@@ -1172,14 +1172,32 @@ table.league tr.qualified td:first-child {
 }
 .motion-ui {
   position: absolute;
-  left: 12px;
-  bottom: 12px;
+  /* in alto a sinistra, sotto il tabellone: in basso copriva l'avatar */
+  left: 10px;
+  top: 100px;
   z-index: 8;
   display: flex;
   flex-direction: column;
   gap: 8px;
   width: min(300px, 62vw);
   pointer-events: none;
+}
+.motion-switch {
+  pointer-events: auto;
+  width: fit-content;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: rgba(10, 6, 24, 0.82);
+  color: var(--cream);
+  font-size: 13px;
+  font-weight: 800;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+}
+.motion-switch:hover {
+  background: rgba(255, 255, 255, 0.2);
 }
 .motion-pip,
 .motion-chip,
