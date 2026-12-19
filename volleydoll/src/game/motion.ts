@@ -94,7 +94,13 @@ interface Feats {
   sYR: number;
 }
 
-function readFeats(lms: Lm[] | null): Feats | null {
+// Le soglie sono tarate su un fotogramma 4:3 orizzontale, dove x e y normalizzate
+// hanno scala simile. In verticale (3:4) le x normalizzate coprono molto meno
+// spazio reale delle y: le distanze orizzontali si riportano alla scala canonica
+// (xs = aspect / (4/3)), così velocità in larghezze di spalla e distanza tra i
+// polsi non dipendono dall'orientamento. hipX (laterale) resta in frazione di larghezza.
+export const CANON_ASPECT = 4 / 3;
+function readFeats(lms: Lm[] | null, xs = 1): Feats | null {
   if (!lms || lms.length < 33) return null;
   const nose = lms[LM.nose];
   const sL = lms[LM.shoulderL], sR = lms[LM.shoulderR];
@@ -105,11 +111,11 @@ function readFeats(lms: Lm[] | null): Feats | null {
   return {
     hipX: (hL.x + hR.x) / 2,
     hipY: (hL.y + hR.y) / 2,
-    shW: Math.abs(sL.x - sR.x),
+    shW: Math.abs(sL.x - sR.x) * xs,
     noseY: nose ? nose.y : 0.4,
     yWL: hasWL ? wL.y : null,
     yWR: hasWR ? wR.y : null,
-    wristSep: hasWL && hasWR ? Math.abs(wL.x - wR.x) : Infinity,
+    wristSep: hasWL && hasWR ? Math.abs(wL.x - wR.x) * xs : Infinity,
     sYL: sL.y,
     sYR: sR.y,
   };
@@ -146,18 +152,31 @@ export class MotionGestures {
   }[] = [];
   private dbgSwingV = -1;
   private dbgSlideV = -1;
-  private pending: { lms: Lm[]; at: number }[] = [];
+  private pending: { lms: Lm[]; at: number; xs: number }[] = [];
+  private xs = 1; // scala x canonica del fotogramma corrente
+  private aspect = CANON_ASPECT;
 
   private pressQueue: ActionKey[] = [];
   private pressLog: { key: ActionKey; t: number }[] = [];
 
   // ---- API ----
-  feed(lms: Lm[] | null, at: number) {
+  /** aspect = larghezza/altezza del fotogramma (video.videoWidth / videoHeight) */
+  feed(lms: Lm[] | null, at: number, aspect: number = CANON_ASPECT) {
+    if (Number.isFinite(aspect) && aspect > 0.2 && aspect < 5) {
+      // telefono ruotato (o camera cambiata): neutro e storia non valgono più
+      if (Math.abs(aspect / this.aspect - 1) > 0.05) {
+        this.aspect = aspect;
+        this.hist = [];
+        this.pending = [];
+        if (this.neutral || this.calibBuf.length) this.recalibrate();
+      }
+      this.xs = this.aspect / CANON_ASPECT;
+    }
     this.lms = lms;
     if (lms) {
       this.lmsAt = at;
       // un campione di storia per FEED, anche se tra due update ne arrivano più
-      this.pending.push({ lms, at });
+      this.pending.push({ lms, at, xs: this.xs });
       if (this.pending.length > 12) this.pending.shift();
     }
   }
@@ -190,7 +209,7 @@ export class MotionGestures {
     this.pressQueue = [];
 
     const fresh = this.lmsAt >= 0 && now - this.lmsAt < MOTION_CFG.freshMs;
-    const f = fresh ? readFeats(this.lms) : null;
+    const f = fresh ? readFeats(this.lms, this.xs) : null;
 
     if (!f) {
       // persona assente / punti chiave insufficienti
@@ -266,12 +285,12 @@ export class MotionGestures {
 
     // storia per velocità: un campione per FEED, con il suo timestamp vero
     for (const pf of this.pending) {
-      const pfs = readFeats(pf.lms);
+      const pfs = readFeats(pf.lms, pf.xs);
       if (!pfs) continue;
       this.hist.push({
         t: pf.at, yWL: pfs.yWL ?? 99, yWR: pfs.yWR ?? 99, noseY: pfs.noseY,
         sYL: pfs.sYL, sYR: pfs.sYR,
-        hipX: pfs.hipX, hipY: pfs.hipY,
+        hipX: pfs.hipX * pf.xs, hipY: pfs.hipY, // hipX in scala canonica: serve solo per le velocità
       });
     }
     this.pending = [];

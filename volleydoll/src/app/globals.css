@@ -1209,12 +1209,15 @@ table.league tr.qualified td:first-child {
 .motion-pip {
   position: relative;
   width: 168px;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 4 / 3; /* sovrascritto dal formato reale del video */
   border-radius: 14px;
   overflow: hidden;
   border: 2px solid rgba(255, 255, 255, 0.25);
   background: #000;
   box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
+}
+.motion-pip.portrait {
+  width: 104px; /* video verticale: stretto, così non copre il campo */
 }
 .motion-pip video {
   position: absolute;
@@ -1364,5 +1367,52 @@ table.league tr.qualified td:first-child {
   }
   .motion-legend {
     font-size: 10.5px;
+  }
+}
+
+/* ---------- verticale / orizzontale su telefono ---------- */
+/* Verticale stretto: tabellone, pausa, schermo intero e CAM non si sovrappongono
+   (3 pulsanti da 44 px + tabellone centrato non stanno su una riga a 390 px). */
+@media (max-width: 600px) and (orientation: portrait) {
+  .sb-team {
+    max-width: 120px;
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .btn-pause {
+    top: 84px;
+    right: 10px;
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
+  }
+  .btn-pause.fs {
+    top: 84px;
+    right: 56px;
+    font-size: 14px;
+  }
+  .btn-pause.cam {
+    right: 102px;
+    font-size: 11px;
+  }
+}
+/* Orizzontale basso (telefono): il pannello CAM parte dall'alto, a sinistra del
+   tabellone, e la legenda non esce più dallo schermo. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .motion-ui {
+    top: 10px;
+    gap: 6px;
+  }
+  .motion-pip {
+    width: 140px;
+  }
+  .motion-pip.portrait {
+    width: 88px;
+  }
+  .motion-legend {
+    font-size: 11.5px;
+    line-height: 1.35;
+    max-height: calc(100vh - 215px);
+    overflow-y: auto;
   }
 }

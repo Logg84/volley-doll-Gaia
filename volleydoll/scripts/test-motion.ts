@@ -47,6 +47,7 @@ class Clock {
   lms: Lm[] | null = null;
   presses: ActionKey[] = [];
   maxAbsMx = 0;
+  aspect = 4 / 3; // larghezza/altezza del fotogramma
   g: MotionGestures;
   constructor(g: MotionGestures) {
     this.g = g;
@@ -62,7 +63,7 @@ class Clock {
     while (this.t < end) {
       this.t += stepMs;
       if (this.lms && this.t - this.lastFeed >= 60) {
-        this.g.feed(this.lms, this.t);
+        this.g.feed(this.lms, this.t, this.aspect);
         this.lastFeed = this.t;
       }
       const rr = this.g.update(this.t);
@@ -268,6 +269,122 @@ class Clock {
   const n2 = g.snapshot().neutral;
   ok("10d) ricalibrato sul posto attuale", !!n2 && near(n2.hipX, 0.525, 0.007) && g.snapshot().phase === "tracking",
     n2 ? `hipX=${n2.hipX.toFixed(4)}` : "null");
+}
+
+
+// ---------- 10) formato del fotogramma: stessa scena, telefono in verticale ----------
+// Stessa persona, stessa distanza, stesso sensore ruotato di 90°: il fotogramma
+// 3:4 copre meno larghezza e più altezza. Landmark riproiettati di conseguenza.
+const toPortrait = (l: Lm[]): Lm[] =>
+  l.map((p) => ({ ...p, x: 0.5 + (p.x - 0.5) / 0.75, y: 0.5 + (p.y - 0.5) * 0.75 }));
+
+function runFormat(label: string, tf: (l: Lm[]) => Lm[], aspect: number) {
+  const mk = () => {
+    const c = new Clock(new MotionGestures());
+    c.aspect = aspect;
+    c.set(tf(person()));
+    c.advance(1500);
+    return c;
+  };
+  // schiacciata: discesa rapida del braccio
+  {
+    const c = mk();
+    c.set(tf(wristsAt(person(), 0.18, 0.3)));
+    c.advance(220);
+    c.set(tf(wristsAt(person(), 0.38, 0.3)));
+    c.advance(80);
+    c.set(tf(wristsAt(person(), 0.55, 0.3)));
+    c.advance(80);
+    const n = c.presses.filter((k) => k === "schiacciata").length;
+    ok(`10) ${label}: discesa rapida → schiacciata`, n === 1, `x${n}`);
+    c.presses.length = 0;
+    c.set(tf(wristsAt(person(), 0.18, 0.3)));
+    c.advance(250);
+    c.set(tf(wristsAt(person(), 0.35, 0.3)));
+    c.advance(200);
+    c.set(tf(wristsAt(person(), 0.55, 0.3)));
+    c.advance(200);
+    const n2 = c.presses.filter((k) => k === "schiacciata").length;
+    ok(`10) ${label}: discesa lenta → niente`, n2 === 0, `x${n2}`);
+  }
+  // scivolata
+  {
+    const c = mk();
+    const low = (dx: number) => tf(hipsDy(shiftedX(person(), dx), 0.08));
+    c.set(low(0));
+    c.advance(150);
+    c.presses.length = 0;
+    for (const dx of [0.1, 0.2, 0.3]) {
+      c.set(low(dx));
+      c.advance(66);
+    }
+    const n = c.presses.filter((k) => k === "scivolata").length;
+    ok(`10) ${label}: scatto laterale basso → scivolata`, n === 1, `x${n}`);
+  }
+  // palleggio e bagher
+  {
+    const c = mk();
+    c.set(tf(wristsAt(person(), 0.18, 0.05)));
+    c.advance(900);
+    const n = c.presses.filter((k) => k === "palleggio").length;
+    ok(`10) ${label}: mani alte unite → palleggio`, n === 1, `x${n}`);
+    const c2 = mk();
+    c2.set(tf(wristsAt(person(), 0.63, 0.05)));
+    c2.advance(500);
+    const nb = c2.presses.filter((k) => k === "bagher").length;
+    ok(`10) ${label}: braccia basse unite → bagher`, nb === 1, `x${nb}`);
+    const c3 = mk();
+    c3.set(tf(wristsAt(person(), 0.18, 0.3)));
+    const r = c3.advance(400);
+    ok(`10) ${label}: braccia alte aperte → holdJump`, r.holdJump === true);
+  }
+  // laterale: destra → mx > 0, sinistra → mx < 0
+  {
+    const c = mk();
+    c.set(tf(shiftedX(person(), -0.1)));
+    const r = c.advance(600);
+    const d = mk();
+    d.set(tf(shiftedX(person(), 0.1)));
+    const r2 = d.advance(600);
+    ok(`10) ${label}: passo a destra/sinistra`, r.mx > 0.3 && r2.mx < -0.3, `mx=${r.mx.toFixed(2)}/${r2.mx.toFixed(2)}`);
+  }
+}
+runFormat("orizzontale 4:3", (l) => l, 4 / 3);
+runFormat("verticale 3:4", toPortrait, 0.75);
+
+// colpo di velocità media (0,17 di discesa ogni 144 ms): in verticale, se il formato
+// venisse ignorato (comportamento di prima), la velocità in larghezze di spalla
+// risulterebbe ~1,8 volte più bassa e la schiacciata non partirebbe
+{
+  const mid = (aspect: number) => {
+    const c = new Clock(new MotionGestures());
+    c.aspect = aspect;
+    c.set(toPortrait(person()));
+    c.advance(1500);
+    c.set(toPortrait(wristsAt(person(), 0.18, 0.3)));
+    c.advance(220);
+    c.set(toPortrait(wristsAt(person(), 0.38, 0.3)));
+    c.advance(144);
+    c.set(toPortrait(wristsAt(person(), 0.55, 0.3)));
+    c.advance(144);
+    return c.presses.filter((k) => k === "schiacciata").length;
+  };
+  ok("10x) verticale, colpo medio, formato normalizzato: schiacciata", mid(0.75) === 1);
+  ok("10x) verticale, colpo medio, formato ignorato: NON parte (bug di prima)", mid(4 / 3) === 0);
+}
+
+// rotazione del telefono a partita in corso → ricalibra
+{
+  const c = new Clock(new MotionGestures());
+  c.set(person());
+  const r0 = c.advance(1800);
+  ok("10r) calibrato in orizzontale", r0.phase === "tracking", `phase=${r0.phase}`);
+  c.aspect = 0.75;
+  c.set(toPortrait(person()));
+  const r1 = c.advance(100);
+  ok("10r) ruotato in verticale: ricalibra", r1.phase === "calibrating", `phase=${r1.phase}`);
+  const r2 = c.advance(1800);
+  ok("10r) poi di nuovo in tracking", r2.phase === "tracking", `phase=${r2.phase}`);
 }
 
 console.log(failures ? `\n${failures} TESTI FALLITI` : "\nTUTTI I TEST MOTION PASSATI");
