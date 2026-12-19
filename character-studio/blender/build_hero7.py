@@ -1237,17 +1237,18 @@ locks = []
 PART_X = 0.034
 for i, (end_x, end_z, mid_z, w) in enumerate(((-0.080, 0.022, 0.070, 0.022), (-0.066, 0.054, 0.082, 0.024),
                                                (-0.040, 0.076, 0.094, 0.022))):
-    lift = 0.017 - i * 0.002
+    lift = 0.012 - i * 0.0015
+    end_z, mid_z = end_z + 0.008, mid_z + 0.008
     p0 = surf(Vector((PART_X, H_C.y - 0.060 + i * 0.012, crown_z)), 0.008)
     p1 = forehead(0.004 - i * 0.004, eye_z + mid_z, lift + 0.002)
     p2 = forehead(-0.042, eye_z + (mid_z + end_z) / 2 + 0.006, lift)
     p3 = surf(Vector((end_x, y_front + 0.030, eye_z + end_z)), lift - 0.004)
-    locks.append(lock(f"VD_Fringe_R{i}", [p0, p1, p2, p3], w, 0.0055, tones[(0, 2, 3)[i]], n=20))
+    locks.append(lock(f"VD_Fringe_R{i}", [p0, p1, p2, p3], w * 0.78, 0.0042, tones[(0, 2, 3)[i]], n=20))
 for i, (end_x, end_z) in enumerate(((0.078, 0.030), (0.064, 0.066))):
     p0 = surf(Vector((PART_X + 0.006, H_C.y - 0.055 + i * 0.012, crown_z)), 0.008)
-    p1 = forehead(PART_X + 0.022, eye_z + 0.084 - i * 0.002, 0.015 - i * 0.002)
+    p1 = forehead(PART_X + 0.022, eye_z + 0.092 - i * 0.002, 0.011 - i * 0.0015)
     p2 = surf(Vector((end_x, y_front + 0.030, eye_z + end_z)), 0.011)
-    locks.append(lock(f"VD_Fringe_L{i}", [p0, p1, p2], 0.018, 0.005, tones[i * 2], n=18))
+    locks.append(lock(f"VD_Fringe_L{i}", [p0, p1, p2], 0.014, 0.004, tones[i * 2], n=18))
 # ciocche che incorniciano il volto, davanti alle orecchie fino al mento
 fringe_only = locks
 locks = list(locks)
