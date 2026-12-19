@@ -328,7 +328,7 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
         {camError && (
           <div className="motion-off">
             <p>{camError}</p>
-            <button className="btn" onClick={startCam}>Riprova</button>
+            <button className="btn" onClick={() => void startCam(front ? "user" : "environment")}>Riprova</button>
           </div>
         )}
       </div>
