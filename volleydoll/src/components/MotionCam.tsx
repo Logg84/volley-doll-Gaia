@@ -18,6 +18,23 @@ const BONES: [number, number][] = [
   [11, 23], [12, 24], [0, 11], [0, 12],
 ];
 
+// la scelta frontale/posteriore si ricorda tra una partita e l'altra
+const FACING_KEY = "vd-cam-facing";
+const readFacing = (): "user" | "environment" => {
+  try {
+    return localStorage.getItem(FACING_KEY) === "user" ? "user" : "environment";
+  } catch {
+    return "environment";
+  }
+};
+const saveFacing = (f: "user" | "environment") => {
+  try {
+    localStorage.setItem(FACING_KEY, f);
+  } catch {
+    /* storage non disponibile: pazienza */
+  }
+};
+
 export type MotionUiStatus = "no-cam" | "no-vision" | "wait" | "calibrating" | "tracking" | "lost";
 
 export default function MotionCam({ input, onClose }: { input: InputSystem; onClose: () => void }) {
@@ -108,7 +125,7 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
   };
 
   // ---- fotocamera selezionabile (frontale/posteriore) + modello + loop ----
-  const startCam = useCallback(async (preferred: "user" | "environment" = "environment") => {
+  const startCam = useCallback(async (preferred: "user" | "environment" = readFacing()) => {
     deadRef.current = false;
     setCamError("");
     if (!cameraSupported()) {
@@ -143,6 +160,7 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
       return;
     }
     streamRef.current = stream;
+    saveFacing(frontRef.current ? "user" : "environment");
     // Se il sistema operativo revoca la camera (permesso, app concorrente,
     // chiusura del sensore), rilascia subito ogni input: non lasciare una
     // direzione o un'azione virtuale bloccata durante il tracking perso.
@@ -332,6 +350,13 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
           </div>
         )}
       </div>
+      <button
+        className="motion-switch"
+        onClick={switchCamera}
+        aria-label="Cambia fotocamera"
+      >
+        🔄 Camera {front ? "frontale" : "posteriore"} · cambia
+      </button>
       <div className="motion-chip">
         <span className={`dot ${ui}`} />
         <span className="txt">{statusText}</span>
