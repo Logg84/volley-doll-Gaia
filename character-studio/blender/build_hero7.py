@@ -242,7 +242,30 @@ STYLE = (("head-oval", 0.5), ("head-invertedtriangular", 0.25), ("l-eye-corner2-
          ("mouth-angles-up", 1.0), ("l-ear-wing-decr", 0.8), ("r-ear-wing-decr", 0.8),
          ("l-ear-scale-decr", 0.4), ("r-ear-scale-decr", 0.4), ("nose-point-width-decr", 0.3), ("neck-scale-horiz-decr", 0.3),
          ("chin-prominent-decr", 0.1))
-STYLED = BASE + sum(w * delta(n) for n, w in STYLE)
+# ritocchi facoltativi del viso (giro 2): se un target manca nella build, si salta e lo si stampa
+FACE_TOUCH = (("l-eye-bag-decr", 0.9), ("r-eye-bag-decr", 0.9),
+              ("l-cheek-volume-incr", 0.35), ("r-cheek-volume-incr", 0.35),
+              ("l-cheek-bones-incr", 0.30), ("r-cheek-bones-incr", 0.30),
+              ("mouth-scale-depth-decr", 0.60), ("mouth-philtrum-volume-decr", 0.40),
+              ("mouth-trans-backward", 0.30), ("mouth-cupidsbow-incr", 0.30))
+
+
+def optional_delta(name):
+    try:
+        return delta(name)
+    except AssertionError:
+        return None
+
+
+_dir = os.path.dirname(TargetService.target_full_path("mouth-angles-up"))
+print("OPZ-ELENCO", _dir, sorted(f.replace(".target.gz", "") for f in os.listdir(_dir)))
+touch = np.zeros_like(BASE)
+for n, w_ in FACE_TOUCH:
+    d_ = optional_delta(n)
+    print("OPZ", n, "applicato" if d_ is not None else "NON TROVATO")
+    if d_ is not None:
+        touch += w_ * d_
+STYLED = BASE + sum(w * delta(n) for n, w in STYLE) + touch
 
 
 def shaped(w):
@@ -759,6 +782,17 @@ for f in bm.faces:
     elif abs(c.x) > 0.07 and c.z < neck.z - 0.17 and abs(c.y - y_side) < 0.022 and abs(f.normal.x) > 0.6:
         idx = 1
     f.material_index = idx
+# scollo: i vertici del bordo seguono la media dei vicini sul bordo (niente dentellatura)
+neck_edge = [v for v in bm.verts if v.is_boundary and abs(v.co.x) < 0.2 and v.co.z > neck.z - 0.2]
+for _ in range(12):
+    new_pos = {}
+    for v in neck_edge:
+        nb = [e.other_vert(v) for e in v.link_edges if e.is_boundary]
+        if len(nb) == 2:
+            new_pos[v] = (nb[0].co + nb[1].co) / 2
+    for v, p_ in new_pos.items():
+        v.co = v.co.lerp(p_, 0.5)
+bm.normal_update()
 inflate(bm, 0.011, smooth_iter=40, floor_=0.3)
 # coppa sportiva: il davanti del busto e disteso, senza rilievi anatomici
 chest = [v for v in bm.verts if neck.z - 0.32 < v.co.z < neck.z - 0.10 and abs(v.co.x) < 0.16
@@ -822,7 +856,33 @@ socks = leg_band("VD_Socks", 0.075, sock_top, 0.004, [sock_mat, azure_mat, coral
                  ((sock_top - 0.028, sock_top - 0.016, 1), (sock_top - 0.050, sock_top - 0.040, 2)), 0)
 pads = leg_band("VD_KneePads", knee_z - 0.062, knee_z + 0.068, 0.011, [pad_mat, azure_mat],
                 ((knee_z - 0.062, knee_z - 0.048, 1), (knee_z + 0.054, knee_z + 0.068, 1)), 3)
-garments = [jersey, shorts, socks, pads]
+
+
+def forearm_sleeve(side):
+    bm = source_bm()
+    dl = bm.verts.layers.deform.verify()
+    a_, b_ = head_of("lowerarm_" + side), tail_of("lowerarm_" + side)
+    d_ = (b_ - a_).normalized()
+    L_ = (b_ - a_).length
+    t0, t1 = 0.30, 0.88
+    zone = lambda f: bone_of(f.verts[0], dl).startswith("lowerarm")
+    for t in (t0, t1, t0 + 0.07):
+        cut_plane(bm, a_ + d_ * L_ * t, d_, zone)
+
+    def outside(f):
+        c = f.calc_center_median()
+        t = (c - a_).dot(d_) / L_
+        return not (t0 < t < t1 and bone_of(f.verts[0], dl).startswith("lowerarm"))
+    drop(bm, outside)
+    for f in bm.faces:
+        t = (f.calc_center_median() - a_).dot(d_) / L_
+        f.material_index = 1 if t < t0 + 0.07 else 0
+    inflate(bm, 0.006, 2)
+    return make_object("VD_Sleeve_" + side.upper(), bm, [sock_mat, azure_mat])
+
+
+sleeves = [forearm_sleeve("l"), forearm_sleeve("r")]
+garments = [jersey, shorts, socks, pads] + sleeves
 
 
 # ----- numero di maglia -----
@@ -885,7 +945,7 @@ def number(name, y_from, direction, z, size, lift):
 
 chest_z = neck.z - 0.19
 numbers = [number("VD_Number_Front", -1.0, 1, chest_z - 0.035, 0.12, 0.005),
-           number("VD_Number_Back", 1.0, -1, chest_z - 0.015, 0.20, 0.005)]
+           number("VD_Number_Back", 1.0, -1, chest_z - 0.065, 0.17, 0.005)]
 
 
 def transfer_weights(ob, source):
@@ -1148,7 +1208,7 @@ for i in range(36):
     inner = i % 2
     r = 0.55 if inner else 1.0
     off = Vector((math.cos(a) * r, 0, math.sin(a) * r))
-    length = 1.18 + rnd.uniform(-0.08, 0.08)
+    length = 0.90 + rnd.uniform(-0.06, 0.06)
     path = [TIE + off * 0.012,
             TIE + Vector((0, 0.060, 0.028)) + off * 0.030,
             TIE + Vector((0, 0.105, -0.050 * length)) + off * 0.046,
@@ -1177,17 +1237,18 @@ locks = []
 PART_X = 0.034
 for i, (end_x, end_z, mid_z, w) in enumerate(((-0.080, 0.022, 0.070, 0.022), (-0.066, 0.054, 0.082, 0.024),
                                                (-0.040, 0.076, 0.094, 0.022))):
-    lift = 0.017 - i * 0.002
+    lift = 0.012 - i * 0.0015
+    end_z, mid_z = end_z + 0.008, mid_z + 0.008
     p0 = surf(Vector((PART_X, H_C.y - 0.060 + i * 0.012, crown_z)), 0.008)
     p1 = forehead(0.004 - i * 0.004, eye_z + mid_z, lift + 0.002)
     p2 = forehead(-0.042, eye_z + (mid_z + end_z) / 2 + 0.006, lift)
     p3 = surf(Vector((end_x, y_front + 0.030, eye_z + end_z)), lift - 0.004)
-    locks.append(lock(f"VD_Fringe_R{i}", [p0, p1, p2, p3], w, 0.0055, tones[(0, 2, 3)[i]], n=20))
+    locks.append(lock(f"VD_Fringe_R{i}", [p0, p1, p2, p3], w * 0.78, 0.0042, tones[(0, 2, 3)[i]], n=20))
 for i, (end_x, end_z) in enumerate(((0.078, 0.030), (0.064, 0.066))):
     p0 = surf(Vector((PART_X + 0.006, H_C.y - 0.055 + i * 0.012, crown_z)), 0.008)
-    p1 = forehead(PART_X + 0.022, eye_z + 0.084 - i * 0.002, 0.015 - i * 0.002)
+    p1 = forehead(PART_X + 0.022, eye_z + 0.092 - i * 0.002, 0.011 - i * 0.0015)
     p2 = surf(Vector((end_x, y_front + 0.030, eye_z + end_z)), 0.011)
-    locks.append(lock(f"VD_Fringe_L{i}", [p0, p1, p2], 0.018, 0.005, tones[i * 2], n=18))
+    locks.append(lock(f"VD_Fringe_L{i}", [p0, p1, p2], 0.014, 0.004, tones[i * 2], n=18))
 # ciocche che incorniciano il volto, davanti alle orecchie fino al mento
 fringe_only = locks
 locks = list(locks)
