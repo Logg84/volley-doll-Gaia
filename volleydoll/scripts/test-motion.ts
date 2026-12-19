@@ -113,6 +113,14 @@ class Clock {
   c.set(shiftedX(person(), 0.03)); // sotto la zona morta
   const r2 = c.advance(500);
   ok("2c) piccolo spostamento: zona morta", Math.abs(r2.mx) < 0.05, `mx=${r2.mx.toFixed(3)}`);
+  // passo a destra dell'utente → immagine a sinistra → mx positivo
+  const g2 = new MotionGestures();
+  const c2 = new Clock(g2);
+  c2.set(person());
+  c2.advance(1500);
+  c2.set(shiftedX(person(), -0.1));
+  const r3 = c2.advance(600);
+  ok("2d) passo a destra: mx positivo (schermo a destra)", r3.mx > 0.3 && r3.mx < 0.56, `mx=${r3.mx.toFixed(3)}`);
 }
 
 // 3) profondità: avvicinamento / allontanamento / mezzo giro

@@ -252,7 +252,8 @@ export class MotionGestures {
       targetMz = Math.max(targetMz, -MOTION_CFG.mzWidthCap);
     }
 
-    this.smx = damp(this.smx, -latVal, MOTION_CFG.outLambda, dt);
+    // rawLat > 0 = fianchi a destra nell'immagine grezza = utente alla SUA sinistra → mx < 0
+    this.smx = damp(this.smx, -Math.sign(rawLat) * latVal, MOTION_CFG.outLambda, dt);
     this.smz = damp(this.smz, targetMz, MOTION_CFG.outLambda, dt);
 
     // derita lenta del neutro quando si è fermi in zona morta
