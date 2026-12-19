@@ -71,21 +71,25 @@ export default function HowToScreen() {
         <div className="howto-card">
           <h3>📺 Sul televisore col telefono</h3>
           <p>
-            <b>Android</b>: TV con Chromecast integrato / Google TV sulla stessa WiFi → apri il
-            gioco in Chrome → menu ⋮ → <b>Trasmetti…</b> → “Schermo del dispositivo”. Samsung:
-            <b> Smart View</b>; LG: <b>Screen Share</b>; Xiaomi e simili: “Proiezione wireless”
-            (Miracast).
+            <b>Android</b>: usa la funzione di sistema “Trasmetti schermo” / Smart View /
+            Proiezione wireless e seleziona la TV o Chromecast/Google TV. Se il menu Chrome offre
+            “Trasmetti”, scegli la duplicazione dell’intero schermo, non la sola scheda.
             <br />
-            <b>iPhone</b>: TV compatibile <b>AirPlay 2</b> sulla stessa WiFi → Centro di controllo
-            → <b>Duplica schermo</b>.
+            <b>iPhone</b>: con Apple TV o TV compatibile AirPlay, apri il Centro di Controllo e
+            scegli <b>Duplica schermo</b>.
             <br />
-            Con la <b>TV con browser</b>: apri l’indirizzo del gioco direttamente sulla TV e gioca
-            con una tastiera Bluetooth.
+            <b>Importante per la modalità CAM</b>: il mirroring deve duplicare l’intero telefono,
+            non soltanto la scheda del browser. Lascia VolleyDolls in primo piano e non bloccare
+            lo schermo: alcuni telefoni/TV possono sospendere la fotocamera o limitarne il flusso
+            durante la trasmissione. La compatibilità simultanea fotocamera + TV va verificata
+            sul dispositivo reale.
             <br />
-            In partita premi <span className="kbd">[ ]</span> per lo schermo intero e tieni il
-            telefono in orizzontale: lo schermo va alla TV, i comandi restano nelle tue mani
-            (joystick + pulsanti touch). Un lieve ritardo video (0,1–0,3 s) è normale; una rete
-            5 GHz lo riduce.
+            Se la TV dispone di un browser, puoi anche aprire direttamente il gioco sul
+            televisore; in quel caso fotocamera e controlli dipendono dalla TV e non dal telefono.
+            <br />
+            In partita premi <span className="kbd">[ ]</span> per richiedere lo schermo intero
+            (quando supportato) e ruota il telefono in orizzontale. Questo comando non avvia da
+            solo il mirroring: la duplicazione si attiva dalle impostazioni del telefono.
           </p>
         </div>
         <div className="howto-card">
