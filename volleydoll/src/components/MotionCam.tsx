@@ -55,12 +55,15 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
   const lastUi = useRef("");
   const lastPct = useRef(0);
   const visionOkRef = useRef<boolean | null>(null);
+  const lastAspect = useRef(0);
 
   const [camError, setCamError] = useState("");
   const [ui, setUi] = useState<MotionUiStatus>("wait");
   const [calibPct, setCalibPct] = useState(0);
   const [showHelp, setShowHelp] = useState(true);
   const [front, setFront] = useState(false);
+  // formato reale del video (larghezza/altezza): cambia ruotando il telefono o cambiando camera
+  const [vidAspect, setVidAspect] = useState(4 / 3);
 
   // ---- applica il risultato del gestore all'input del motore ----
   const applyInput = (r: MotionResult) => {
@@ -202,6 +205,11 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
     const loop = () => {
       const now = performance.now();
       const v = videoRef.current;
+      const aspect = v && v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 0;
+      if (aspect && Math.abs(aspect - lastAspect.current) > 0.02) {
+        lastAspect.current = aspect;
+        setVidAspect(aspect);
+      }
       // inferenza: ~20 fps, solo su frame nuovi (salta in modalità simulazione)
       if (
         !simRef.current && visionOkRef.current !== false && !detBusy.current &&
@@ -209,11 +217,12 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
         now - lastDetAt.current > 50
       ) {
         detBusy.current = true;
+        const frameAspect = aspect || 4 / 3;
         lastVideoT.current = v.currentTime;
         lastDetAt.current = now;
         detectPose(v)
           .then((lms) => {
-            if (lms) gesturesRef.current.feed(lms, performance.now());
+            if (lms) gesturesRef.current.feed(lms, performance.now(), frameAspect);
           })
           .finally(() => {
             detBusy.current = false;
@@ -302,8 +311,8 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
   useEffect(() => {
     const w = window as unknown as Record<string, unknown>;
     w.__vdMotion = {
-      feed(lms: Lm[], at?: number) {
-        gesturesRef.current.feed(lms, at ?? performance.now());
+      feed(lms: Lm[], at?: number, aspect?: number) {
+        gesturesRef.current.feed(lms, at ?? performance.now(), aspect);
       },
       clear() {
         gesturesRef.current.clearPose();
@@ -340,7 +349,10 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
 
   return (
     <div className="motion-ui">
-      <div className={`motion-pip ${ui}`}>
+      <div
+        className={`motion-pip ${ui}${vidAspect < 1 ? " portrait" : ""}`}
+        style={{ aspectRatio: String(vidAspect) }}
+      >
         <video ref={videoRef} playsInline muted autoPlay className={front ? "mir" : ""} />
         <canvas ref={skelRef} />
         {camError && (
