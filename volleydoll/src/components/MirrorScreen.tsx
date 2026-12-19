@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { useGame } from "@/store";
 import { buildDoll, applyPhotoFace, hasPhotoFace, disposeDoll, type DollRig } from "@/game/doll";
-import { computePose, PosePuppet, type PoseTarget } from "@/game/mocap";
+import { computePose, toCanonicalFrame, PosePuppet, type PoseTarget } from "@/game/mocap";
 import { openCamera, stopCamera, detectPose, getPoseLandmarker, cameraSupported, type Lm } from "@/game/vision";
 import { Sound } from "@/game/audio";
 
@@ -33,6 +33,8 @@ export default function MirrorScreen() {
   const puppetRef = useRef(new PosePuppet());
   const rafRef = useRef(0);
   const lmsRef = useRef<Lm[] | null>(null);
+  const lmsAspectRef = useRef(4 / 3); // formato del fotogramma da cui vengono i landmark
+  const lastAspectRef = useRef(0);
   const lastLmsAt = useRef(0);
   const lastVideoT = useRef(-1);
   const detBusy = useRef(false);
@@ -43,6 +45,7 @@ export default function MirrorScreen() {
   const [camError, setCamError] = useState("");
   const [visionOk, setVisionOk] = useState<boolean | null>(null);
   const [showSkel, setShowSkel] = useState(true);
+  const [vidAspect, setVidAspect] = useState(4 / 3);
   const [posaUi, setPosaUi] = useState<"no-cam" | "no-vision" | "wait" | "live" | "lost">("wait");
   const visionOkRef = useRef<boolean | null>(null);
   const showSkelRef = useRef(true);
@@ -115,16 +118,24 @@ export default function MirrorScreen() {
       tRef.current += dt;
 
       const v = videoRef.current;
+      // formato reale del video (cambia ruotando il telefono o cambiando camera)
+      const asp = v && v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 0;
+      if (asp && Math.abs(asp - lastAspectRef.current) > 0.02) {
+        lastAspectRef.current = asp;
+        setVidAspect(asp);
+      }
       // inferenza: max ~15 fps, solo su frame nuovi
       if (v && visionOkRef.current && !detBusy.current && v.readyState >= 2 && v.currentTime !== lastVideoT.current) {
         if (now - lastDetAt.current > 66) {
           detBusy.current = true;
           lastVideoT.current = v.currentTime;
           lastDetAt.current = now;
+          const frameAspect = v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 4 / 3;
           detectPose(v)
             .then((lms) => {
               if (lms) {
                 lmsRef.current = lms;
+                lmsAspectRef.current = frameAspect;
                 lastLmsAt.current = now;
               }
             })
@@ -143,7 +154,7 @@ export default function MirrorScreen() {
         setPosaUi(st);
       }
 
-      const target: PoseTarget | null = fresh ? computePose(lmsRef.current!) : null;
+      const target: PoseTarget | null = fresh ? computePose(toCanonicalFrame(lmsRef.current!, lmsAspectRef.current)) : null;
       puppetRef.current.update(rig, target, dt);
       framesRef.current++;
 
@@ -297,7 +308,10 @@ export default function MirrorScreen() {
 
       <div className="panel mirror-card">
         <div className="mirror-stage" ref={stageRef}>
-          <div className="mirror-cam">
+          <div
+            className={"mirror-cam" + (vidAspect < 1 ? " portrait" : "")}
+            style={{ aspectRatio: String(vidAspect) }}
+          >
             <video ref={videoRef} playsInline muted autoPlay />
             <canvas ref={skelRef} />
           </div>

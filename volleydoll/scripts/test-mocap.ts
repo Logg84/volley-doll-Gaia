@@ -3,7 +3,7 @@
 // (non specchiata), y verso il basso, z negativo = più vicino alla camera.
 // "left" (11/13/15/23/25/27) = sinistro anatomico della persona: nella foto
 // grezza appare sul lato destro dell'immagine.
-import { computePose } from "../src/game/mocap";
+import { computePose, toCanonicalFrame } from "../src/game/mocap";
 import type { Lm } from "../src/game/vision";
 
 let failures = 0;
@@ -123,6 +123,30 @@ function person(overrides: Record<number, Partial<Lm>> = {}): Lm[] {
   const lms2 = person({ 25: { x: 0.525, y: 0.78, z: 0, visibility: 0.2 } });
   const p2 = computePose(lms2);
   ok("Visibilità bassa: gamba non rilevata → null", p2.lL === null);
+}
+
+// ---------- 9) formato del fotogramma: stessa posa, telefono in verticale ----------
+// Stesso sensore ruotato di 90°: il fotogramma 3:4 copre meno larghezza e più altezza.
+const toPortraitFrame = (l: Lm[]): Lm[] =>
+  l.map((p) => ({ ...p, x: 0.5 + (p.x - 0.5) / 0.75, y: 0.5 + (p.y - 0.5) * 0.75, z: p.z / 0.75 }));
+{
+  const arm = person({
+    13: { x: 0.66, y: 0.46, z: -0.05, visibility: 0.95 },
+    15: { x: 0.76, y: 0.52, z: -0.1, visibility: 0.95 },
+    14: { x: 0.34, y: 0.5, z: 0, visibility: 0.95 },
+    16: { x: 0.3, y: 0.62, z: 0, visibility: 0.95 },
+  });
+  const land = computePose(arm);
+  const portNaive = computePose(toPortraitFrame(arm)); // formato ignorato (comportamento di prima)
+  const portFixed = computePose(toCanonicalFrame(toPortraitFrame(arm), 0.75));
+  const d = (a: { x: number; z: number; subX: number; subZ: number } | null, b: { x: number; z: number; subX: number; subZ: number } | null) =>
+    a && b ? Math.max(Math.abs(a.x - b.x), Math.abs(a.z - b.z), Math.abs(a.subX - b.subX), Math.abs(a.subZ - b.subZ)) : 99;
+  const dNaive = Math.max(d(land.aL, portNaive.aL), d(land.aR, portNaive.aR));
+  const dFixed = Math.max(d(land.aL, portFixed.aL), d(land.aR, portFixed.aR));
+  ok("Verticale con formato ignorato: angoli distorti (bug di prima)", dNaive > 0.15, `scarto=${dNaive.toFixed(2)} rad`);
+  ok("Verticale con formato normalizzato: stessi angoli dell'orizzontale", dFixed < 0.02, `scarto=${dFixed.toFixed(3)} rad`);
+  const same = toCanonicalFrame(arm, 4 / 3) === arm;
+  ok("4:3: nessuna modifica", same);
 }
 
 console.log(failures === 0 ? "\nMOCAP OK" : `\nMOCAP FALLITO (${failures})`);

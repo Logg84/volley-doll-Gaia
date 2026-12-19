@@ -1084,7 +1084,11 @@ table.league tr.qualified td:first-child {
 
 /* ---------- specchio magico (Mirror) ---------- */
 .mirror-card {
+  /* larghezza esplicita: senza, il pannello (flex item centrato) si allargava alla
+     larghezza intrinseca del canvas WebGL e usciva dallo schermo del telefono */
+  width: 100%;
   max-width: 720px;
+  box-sizing: border-box;
   margin: 0 auto;
   padding: 16px;
 }
@@ -1102,6 +1106,8 @@ table.league tr.qualified td:first-child {
 }
 .mirror-stage canvas {
   display: block;
+  width: 100%;
+  height: 100%;
 }
 .mirror-cam {
   position: absolute;
@@ -1149,9 +1155,18 @@ table.league tr.qualified td:first-child {
   margin-top: 10px;
   text-align: center;
 }
+.mirror-cam.portrait {
+  width: 88px; /* video verticale: stretto */
+}
 @media (max-width: 700px) {
   .mirror-cam {
     width: 92px;
+  }
+  .mirror-cam.portrait {
+    width: 70px;
+  }
+  .mirror-card {
+    padding: 12px;
   }
   .mirror-stage {
     height: min(52vh, 420px);

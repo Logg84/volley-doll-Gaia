@@ -77,6 +77,18 @@ function limbAngles(prox: Lm, mid: Lm, dist: Lm): SegPose | null {
 
 const NEUTRAL_SEG: SegPose = { x: -0.32, z: 0, subX: -0.28, subZ: 0 };
 
+/**
+ * Le soglie e i guadagni di computePose sono tarati su un fotogramma 4:3
+ * orizzontale. In un fotogramma verticale (3:4) x e z normalizzate coprono meno
+ * spazio reale delle y: gli angoli degli arti risulterebbero distorti. Riporta x e z
+ * alla scala canonica (aspect = larghezza/altezza del video). A 4:3 non cambia nulla.
+ */
+export function toCanonicalFrame(lms: Lm[], aspect: number): Lm[] {
+  const xs = Number.isFinite(aspect) && aspect > 0.2 && aspect < 5 ? aspect / (4 / 3) : 1;
+  if (Math.abs(xs - 1) < 0.01) return lms;
+  return lms.map((p) => ({ ...p, x: 0.5 + (p.x - 0.5) * xs, z: p.z * xs }));
+}
+
 /** Da 33 landmark (grezzi, non specchiati) alla posa target del rig */
 export function computePose(lms: Lm[]): PoseTarget {
   const g = (i: number) => lms[i];
