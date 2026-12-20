@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { useGame } from "@/store";
 import { buildDoll, applyPhotoFace, hasPhotoFace, disposeDoll, type DollRig } from "@/game/doll";
 import { computePose, toCanonicalFrame, PosePuppet, type PoseTarget } from "@/game/mocap";
+import { attachHeroModel, syncHeroModel } from "@/game/heroModel";
 import { openCamera, stopCamera, detectPose, getPoseLandmarker, cameraSupported, type Lm } from "@/game/vision";
 import { Sound } from "@/game/audio";
 
@@ -88,6 +89,8 @@ export default function MirrorScreen() {
     scene.add(ring);
 
     const rig = buildDoll(save.me);
+    // stesso modello (Hero 7) di menu, Camerino e partite; se non si carica resta la bambola procedurale
+    void attachHeroModel(rig, save.me);
     rigRef.current = rig;
     scene.add(rig.root);
     if (save.userFace) {
@@ -156,6 +159,7 @@ export default function MirrorScreen() {
 
       const target: PoseTarget | null = fresh ? computePose(toCanonicalFrame(lmsRef.current!, lmsAspectRef.current)) : null;
       puppetRef.current.update(rig, target, dt);
+      syncHeroModel(rig); // porta la posa sullo scheletro di Hero 7
       framesRef.current++;
 
       // scheletro sulla preview (specchiato)
