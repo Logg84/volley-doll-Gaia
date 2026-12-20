@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">VolleyDolls</string>
+    <string name="title_activity_main">VolleyDolls</string>
+    <string name="package_name">it.logg84.volleydolls</string>
+    <string name="custom_url_scheme">it.logg84.volleydolls</string>
+</resources>
