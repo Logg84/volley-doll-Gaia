@@ -5,6 +5,7 @@ import { useGame } from "@/store";
 import { GameEngine } from "@/game/engine";
 import TouchControls from "./TouchControls";
 import MotionCam from "./MotionCam";
+import TvCast from "./TvCast";
 import { playRound, advanceBracket, teamById, teamName, userAlive } from "@/game/championship";
 import type { MatchResult } from "@/game/types";
 import { RNG } from "@/game/rng";
@@ -228,6 +229,19 @@ export default function MatchView() {
               [ ]
             </button>
           )}
+          <TvCast
+            getCanvas={() => canvasRef.current}
+            score={
+              hud
+                ? {
+                    a: config.userTeamName, b: config.opponentTeamName,
+                    sa: hud.scoreA, sb: hud.scoreB, seta: hud.setsA, setb: hud.setsB,
+                    set: hud.setNumber, serve: hud.serveTeam, banner: hud.banner,
+                    sub: hud.bannerSub,
+                  }
+                : null
+            }
+          />
           <button
             className={"btn-pause cam" + (motionOn ? " on" : "")}
             onClick={() => setMotionOn((v) => !v)}

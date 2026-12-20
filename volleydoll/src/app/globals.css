@@ -1431,3 +1431,103 @@ table.league tr.qualified td:first-child {
     overflow-y: auto;
   }
 }
+
+/* ---------- invio alla TV ---------- */
+.btn-pause.tv {
+  right: 168px;
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0.6px;
+}
+.btn-pause.tv.on {
+  border-color: var(--teal);
+  color: var(--teal);
+  background: rgba(16, 58, 54, 0.85);
+}
+@media (max-width: 700px) {
+  .btn-pause.tv { right: 156px; font-size: 11px; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .btn-pause.tv { right: 148px; font-size: 11px; }
+}
+.tv-modal {
+  position: absolute;
+  top: 60px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+  width: min(340px, 92vw);
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(14, 16, 32, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.45;
+}
+.tv-modal p { margin: 8px 0; }
+.tv-modal input {
+  width: 100%;
+  box-sizing: border-box;
+  font-size: 30px;
+  letter-spacing: 8px;
+  text-align: center;
+  padding: 8px;
+  border-radius: 10px;
+  border: 2px solid var(--teal);
+  background: #0a0b18;
+  color: #fff;
+}
+.tv-modal-row { display: flex; gap: 8px; margin-top: 10px; }
+.tv-modal-row button {
+  flex: 1;
+  padding: 10px;
+  border-radius: 10px;
+  border: 0;
+  font-weight: 800;
+  background: var(--teal);
+  color: #062;
+}
+.tv-modal-row button:disabled { opacity: 0.5; }
+.tv-err { color: #ff8a8a; }
+
+/* pagina /tv */
+.tv-root {
+  position: fixed;
+  inset: 0;
+  background: #070815;
+  color: #fff;
+  overflow: hidden;
+  font-family: system-ui, sans-serif;
+}
+.tv-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; }
+.tv-wait {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center; gap: 8px;
+}
+.tv-wait h1 { font-size: clamp(28px, 5vw, 64px); margin: 0; }
+.tv-wait p { font-size: clamp(16px, 2.2vw, 30px); margin: 0; }
+.tv-small { opacity: 0.6; font-size: clamp(13px, 1.6vw, 22px) !important; }
+.tv-code {
+  font-size: clamp(64px, 16vw, 220px);
+  font-weight: 900;
+  letter-spacing: 0.15em;
+  padding: 0 0.15em 0 0.3em;
+  color: #5ff0d8;
+}
+.tv-score {
+  position: absolute; top: 2vh; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 1.2vw;
+  padding: 0.8vh 2vw; border-radius: 999px;
+  background: rgba(7, 8, 21, 0.82);
+  font-size: clamp(14px, 1.9vw, 34px); font-weight: 800; white-space: nowrap;
+}
+.tv-team.a { color: #ff7ab8; }
+.tv-team.b { color: #5ff0d8; }
+.tv-pts { font-size: 1.5em; }
+.tv-set { opacity: 0.7; font-size: 0.6em; font-weight: 600; }
+.tv-banner {
+  position: absolute; top: 40%; left: 0; right: 0; text-align: center;
+  font-size: clamp(30px, 6vw, 100px); font-weight: 900; text-shadow: 0 4px 20px #000;
+}
