@@ -4,7 +4,7 @@
 // (2) qualsiasi browser → si inserisce il codice mostrato dalla TV.
 import { useEffect, useRef, useState } from "react";
 import { cleanCode, newCode, peerIdFor, peerOptions, CODE_LEN, type TvScore } from "@/lib/tvLink";
-import { TV_PAGE, discoverTvs, isNativeApp, onTvPrompt, openOnTv, type TvDevice } from "@/lib/tvNative";
+import { TV_PAGE, discoverTvs, isNativeApp, onTvPrompt, openCastSettings, openOnTv, startLgScreenShare, type TvDevice } from "@/lib/tvNative";
 
 const KEY = "vd-tv-code";
 type St = "idle" | "searching" | "pairing" | "connecting" | "live" | "error";
@@ -128,6 +128,28 @@ export default function TvCast({
     }
   };
 
+  // ---- app: mirroring dello schermo (Miracast): la TV non carica nulla ----
+  const mirror = async (ip: string | null) => {
+    setSt("pairing");
+    setMsg("");
+    try {
+      if (ip) {
+        const h = await onTvPrompt(() => setMsg("Conferma il collegamento sullo schermo della TV (tasto OK del telecomando)."));
+        try {
+          await startLgScreenShare(ip);
+        } finally {
+          void h.remove();
+        }
+      }
+      await openCastSettings();
+      setSt("idle");
+      setMsg("Nell'elenco che si è aperto scegli la TV: lo schermo del telefono (e il gioco) verrà mostrato sulla TV. Poi torna qui.");
+    } catch (e) {
+      setSt("error");
+      setMsg(String((e as Error)?.message ?? e));
+    }
+  };
+
   const busy = st === "searching" || st === "pairing" || st === "connecting";
 
   return (
@@ -144,13 +166,15 @@ export default function TvCast({
           <b>Gioca sulla TV</b>
           {native.current && (
             <>
-              <p>Cerca la TV LG sulla stessa rete Wi-Fi:</p>
+              <p>Mostra lo schermo del telefono sulla TV (mirroring):</p>
               <div className="tv-modal-row">
-                <button onClick={search} disabled={busy}>{st === "searching" ? "Cerco…" : "Cerca TV"}</button>
+                <button onClick={search} disabled={busy}>{st === "searching" ? "Cerco…" : "Cerca TV LG"}</button>
+                <button onClick={() => mirror(null)} disabled={busy}>Altre TV</button>
               </div>
               {devices?.map((d) => (
                 <div className="tv-modal-row" key={d.ip}>
-                  <button onClick={() => pick(d.ip)} disabled={busy}>📺 {d.name}</button>
+                  <button onClick={() => mirror(d.ip)} disabled={busy}>📺 {d.name}</button>
+                  <button onClick={() => pick(d.ip)} disabled={busy} title="La TV apre la pagina del gioco">Pagina TV</button>
                 </div>
               ))}
               {devices && devices.length === 0 && (
@@ -162,27 +186,27 @@ export default function TvCast({
                     placeholder="IP TV, es. 192.168.1.20"
                     inputMode="decimal"
                   />
-                  <button onClick={() => pick(manualIp)} disabled={busy || manualIp.length < 7}>Collega</button>
+                  <button onClick={() => mirror(manualIp)} disabled={busy || manualIp.length < 7}>Mirroring</button>
                 </div>
               )}
-              <p style={{ opacity: 0.6 }}>Oppure, su qualsiasi TV con browser: apri {typeof location !== "undefined" ? "volleydolls-pr17.pages.dev" : ""}/tv e inserisci il codice.</p>
+              <p style={{ opacity: 0.6 }}>«Altre TV» apre direttamente il selettore di trasmissione di Android (Smart View / Trasmetti).</p>
             </>
           )}
           {!native.current && (
             <p>1. Sul browser della TV apri la pagina <b>{typeof location !== "undefined" ? location.host : ""}/tv</b><br />2. Inserisci qui il codice mostrato:</p>
           )}
-          <input
+          {!native.current && (<input
             value={code}
             maxLength={CODE_LEN}
             autoCapitalize="characters"
             inputMode="text"
             onChange={(e) => setCode(cleanCode(e.target.value))}
             placeholder="ABCD"
-          />
+          />)}
           <div className="tv-modal-row">
-            <button onClick={start} disabled={cleanCode(code).length !== CODE_LEN || busy}>
-              {st === "connecting" ? "Collego…" : "Collega con codice"}
-            </button>
+            {!native.current && <button onClick={start} disabled={cleanCode(code).length !== CODE_LEN || busy}>
+              {st === "connecting" ? "Collego…" : "Collega"}
+            </button>}
             {st === "live" && <button onClick={stop}>Scollega</button>}
             <button onClick={() => setOpen(false)}>Chiudi</button>
           </div>
