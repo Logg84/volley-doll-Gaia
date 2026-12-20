@@ -130,13 +130,38 @@ public class TvLinkPlugin extends Plugin {
     return "TV LG " + fallback;
   }
 
+  // ---------------------------------------------------------------- selettore di trasmissione di Android
+  @PluginMethod
+  public void openCast(PluginCall call) {
+    String[] actions = {
+      "android.settings.CAST_SETTINGS", // Trasmetti / Smart View
+      "android.settings.WIFI_DISPLAY_SETTINGS",
+      android.provider.Settings.ACTION_WIRELESS_SETTINGS
+    };
+    for (String a : actions) {
+      try {
+        android.content.Intent i = new android.content.Intent(a);
+        i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK);
+        getContext().startActivity(i);
+        JSObject ok = new JSObject();
+        ok.put("action", a);
+        call.resolve(ok);
+        return;
+      } catch (Exception ignore) {
+        // prova la successiva
+      }
+    }
+    call.reject("Impossibile aprire le impostazioni di trasmissione");
+  }
+
   // ---------------------------------------------------------------- apertura pagina
   @PluginMethod
   public void launch(final PluginCall call) {
     final String ip = call.getString("ip");
-    final String url = call.getString("url");
-    if (ip == null || url == null) {
-      call.reject("ip e url obbligatori");
+    // url: apre il browser della TV; app: avvia un'app della TV (es. Screen Share)
+    final String url = call.getString("url") != null ? call.getString("url") : "app:" + call.getString("app");
+    if (ip == null || url.equals("app:null")) {
+      call.reject("ip e url (o app) obbligatori");
       return;
     }
     // prima il canale cifrato (webOS recenti), poi quello in chiaro (webOS meno recenti)
@@ -209,8 +234,11 @@ public class TvLinkPlugin extends Plugin {
                 JSONObject req = new JSONObject();
                 req.put("type", "request");
                 req.put("id", "launch_1");
-                req.put("uri", "ssap://system.launcher/open");
-                req.put("payload", new JSONObject().put("target", target));
+                req.put("uri", target.startsWith("app:") ? "ssap://system.launcher/launch" : "ssap://system.launcher/open");
+                JSONObject lp = new JSONObject();
+                if (target.startsWith("app:")) lp.put("id", target.substring(4));
+                else lp.put("target", target);
+                req.put("payload", lp);
                 ws.send(req.toString());
               } else if ("response".equals(type) && "register_0".equals(id)) {
                 // la TV mostra la richiesta di conferma: lo si comunica all'interfaccia
