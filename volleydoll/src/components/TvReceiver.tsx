@@ -1,7 +1,7 @@
 "use client";
 // ============ Pagina TV: mostra il gioco inviato dal telefono ============
 import { useEffect, useRef, useState } from "react";
-import { newCode, peerIdFor, peerOptions, type TvScore } from "@/lib/tvLink";
+import { newCode, cleanCode, CODE_LEN, peerIdFor, peerOptions, type TvScore } from "@/lib/tvLink";
 
 export default function TvReceiver() {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -14,8 +14,10 @@ export default function TvReceiver() {
     let peer: import("peerjs").Peer | null = null;
     (async () => {
       const { Peer } = await import("peerjs");
+      // codice imposto dall'app (?c=ABCD) oppure generato qui
+      const forced = cleanCode(new URLSearchParams(location.search).get("c") ?? "");
       const open = (tries: number) => {
-        const c = newCode();
+        const c = forced.length === CODE_LEN && tries === 0 ? forced : newCode();
         const p = new Peer(peerIdFor(c), peerOptions());
         peer = p;
         p.on("open", () => !dead && setCode(c));
