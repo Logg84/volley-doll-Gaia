@@ -653,8 +653,24 @@ export class GameEngine {
   }
 
   // ---------------- tocchi ----------------
+  /** 2vs2: chi ha toccato per ultima la palla non può ritoccarla (vale anche per l'utente). */
+  private isSecondTouch(p: PlayerEntity): boolean {
+    return (
+      this.config.playersPerTeam === 2 &&
+      this.ball.lastTouchTeam === p.team &&
+      this.ball.lastTouchPlayerIdx === p.idx
+    );
+  }
+
   private tryTouchMove(p: PlayerEntity, type: "bagher" | "palleggio") {
     if (p.busy) return;
+    if (this.rules.phase === "rally" && this.isSecondTouch(p)) {
+      // doppio tocco impossibile: gesto a vuoto, la palla resta alla compagna
+      p.action = type;
+      p.actionTime = 0;
+      p.actionDur = 0.25;
+      return;
+    }
     const minH = type === "bagher" ? 0.06 : 1.45;
     const maxH = type === "bagher" ? 1.62 : 3.6;
     const idealH = (minH + maxH) / 2;
@@ -821,14 +837,9 @@ export class GameEngine {
   }
 
   private trySpikeSwing(p: PlayerEntity) {
-    // in 2vs2 la CPU non sceglie MAI un secondo tocco di fila: se è lei
+    // in 2vs2 nessuna (utente compreso) sceglie un secondo tocco di fila: se è lei
     // l'ultima toccatrice, lo swing si ritira (il doppio tocco è fallo)
-    if (
-      this.config.playersPerTeam === 2 &&
-      !p.isUser &&
-      this.ball.lastTouchTeam === p.team &&
-      this.ball.lastTouchPlayerIdx === p.idx
-    ) {
+    if (this.isSecondTouch(p)) {
       p.spikeArmed = false;
       return;
     }
@@ -912,6 +923,9 @@ export class GameEngine {
     // il tocco chiude OGNI altro contatto già programmato della stessa
     // giocatrice: senza questo, palleggio programmato + schiacciata in volo
     // (spikeArmed) possono scattare a un frame di distanza → doppio tocco
+    // hook di test: registro dei tocchi (squadra, giocatrice, n° tocco, servizio)
+    const tlog = (window as unknown as Record<string, unknown>).__vdTouchLog as unknown[] | undefined;
+    tlog?.push({ team: p.team, idx: p.idx, user: p.isUser, serve: isServe, prevTeam: this.ball.lastTouchTeam, prevIdx: this.ball.lastTouchPlayerIdx, phase: this.rules.phase });
     p.spikeArmed = false;
     p.pendingContact = null;
     // il tracciato a terra parte da qui: sotto il personaggio che colpisce
@@ -1082,7 +1096,7 @@ export class GameEngine {
         p.pendingContact = null;
         const d = Math.hypot(this.ball.pos.x - p.pos.x, this.ball.pos.z - p.pos.z);
         const maxR = pc.type === "bagher" ? 1.35 : 1.2;
-        if (d < maxR && this.rules.phase === "rally") {
+        if (d < maxR && this.rules.phase === "rally" && !this.isSecondTouch(p)) {
           this.executeTouch(p, pc.type, pc.aimX, pc.aimDeep);
         }
       }

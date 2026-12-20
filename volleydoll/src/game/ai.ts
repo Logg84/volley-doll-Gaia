@@ -167,7 +167,8 @@ export class TeamBrain {
     const ball = w.ball;
 
     for (const m of mates) {
-      if (m.isUser) continue; // l'utente si comanda da solo
+      // l'utente si comanda da solo (hook di test: __vdAutoUser lo affida all'IA)
+      if (m.isUser && !(globalThis as Record<string, unknown>).__vdAutoUser) continue;
 
       // ---------- servizio ----------
       if (w.phase === "await-serve" && w.serveTeam === this.team && w.serverIdx[this.team] === m.teamIdx) {
