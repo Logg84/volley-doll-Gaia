@@ -8,6 +8,8 @@ export class InputSystem {
   moveZ = 0;
   // joystick touch (ha priorità se attivo)
   touchActive = false;
+  // incrementato dal motore a ogni nuovo punto: la camera ricentra il suo "neutro"
+  recenterTick = 0;
   touchX = 0;
   touchY = 0; // 1 = avanti
 

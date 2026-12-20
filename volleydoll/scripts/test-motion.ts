@@ -388,4 +388,32 @@ runFormat("verticale 3:4", toPortrait, 0.75);
 }
 
 console.log(failures ? `\n${failures} TESTI FALLITI` : "\nTUTTI I TEST MOTION PASSATI");
+// 11) da fermi non si cammina: tremolio della posa e ricentratura a ogni punto
+{
+  const g = new MotionGestures();
+  const c = new Clock(g);
+  c.set(person());
+  c.advance(1500);
+  // tremolio realistico (±1,5% in x, ±1% in y) da fermi per 3 s
+  let maxMx = 0, maxMz = 0;
+  for (let i = 0; i < 60; i++) {
+    const j = Math.sin(i * 1.7) * 0.015;
+    c.set(hipsDy(shiftedX(person(), j), Math.cos(i * 2.3) * 0.01));
+    const r = c.advance(50);
+    maxMx = Math.max(maxMx, Math.abs(r.mx));
+    maxMz = Math.max(maxMz, Math.abs(r.mz));
+  }
+  ok("11a) fermo con tremolio: nessun movimento", maxMx < 0.05 && maxMz < 0.05, `mx=${maxMx.toFixed(3)} mz=${maxMz.toFixed(3)}`);
+
+  // ci si sposta (resta spostato di 0,12): la giocatrice si muove...
+  c.set(shiftedX(person(), 0.12));
+  const moving = c.advance(600);
+  ok("11b) spostato: mx attivo", Math.abs(moving.mx) > 0.2, `mx=${moving.mx.toFixed(3)}`);
+  // ...nuovo punto: ricentra il neutro sulla posizione attuale → si ferma
+  g.rebase(c.t);
+  c.advance(1000);
+  const still = c.advance(300);
+  ok("11c) nuovo punto: neutro ricentrato, mx ≈ 0", Math.abs(still.mx) < 0.05, `mx=${still.mx.toFixed(3)}`);
+}
+
 process.exit(failures ? 1 : 0);

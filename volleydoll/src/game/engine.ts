@@ -1051,6 +1051,9 @@ export class GameEngine {
       this.ball.teamTouches = 0;
       this.ball.served = false;
       this.ball.vel.set(0, 0, 0);
+      // a ogni punto tutte le giocatrici tornano alle posizioni di partenza
+      this.resetPositions();
+      this.input.recenterTick++;
       for (const pl of this.players) {
         pl.action = "none";
         pl.pendingContact = null;

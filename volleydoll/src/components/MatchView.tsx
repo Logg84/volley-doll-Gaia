@@ -27,6 +27,25 @@ export default function MatchView() {
   const [, forceRender] = useState(0);
   const [fs, setFs] = useState(false);
   const [motionOn, setMotionOn] = useState(false);
+  const pausedRef = useRef(false);
+  pausedRef.current = paused;
+
+  // pausa automatica quando l'app passa in secondo piano (selettore di trasmissione,
+  // chiamata, cambio app): al ritorno compare il pannello "Pausa" con "Continua"
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState !== "hidden" || pausedRef.current) return;
+      setPaused(true);
+      engineRef.current?.setPaused(true);
+    };
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, []);
+  // pannello TV aperto: partita ferma, riprende alla chiusura (se non era già in pausa)
+  const pauseForTv = (open: boolean) => {
+    if (open) engineRef.current?.setPaused(true);
+    else if (!pausedRef.current) engineRef.current?.setPaused(false);
+  };
 
   // schermo intero (utile col telefono “trasmesso” alla TV)
   useEffect(() => {
@@ -230,6 +249,7 @@ export default function MatchView() {
             </button>
           )}
           <TvCast
+            onOpenChange={pauseForTv}
             getCanvas={() => canvasRef.current}
             score={
               hud

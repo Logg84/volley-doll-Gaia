@@ -202,8 +202,14 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
         if (!deadRef.current) visionOkRef.current = false;
       });
 
+    let seenTick = input.recenterTick;
     const loop = () => {
       const now = performance.now();
+      // nuovo punto: le giocatrici tornano in posizione, il neutro della camera si ricentra
+      if (input.recenterTick !== seenTick) {
+        seenTick = input.recenterTick;
+        gesturesRef.current.rebase(now);
+      }
       const v = videoRef.current;
       const aspect = v && v.videoWidth > 0 && v.videoHeight > 0 ? v.videoWidth / v.videoHeight : 0;
       if (aspect && Math.abs(aspect - lastAspect.current) > 0.02) {
