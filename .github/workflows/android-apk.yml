@@ -15,7 +15,7 @@ on:
       - ".github/workflows/android-apk.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   apk:
@@ -47,3 +47,13 @@ jobs:
           name: VolleyDolls-debug-apk
           path: volleydoll/android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+      - name: Pubblica APK nella release "android-latest" (solo main)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk VolleyDolls.apk
+          gh release delete android-latest --yes --cleanup-tag --repo "$GITHUB_REPOSITORY" || true
+          gh release create android-latest VolleyDolls.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title "VolleyDolls Android (ultima build)" \
+            --notes "APK di prova (debug) generato da $GITHUB_SHA. Installa scaricando VolleyDolls.apk dal telefono."
