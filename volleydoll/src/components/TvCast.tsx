@@ -13,10 +13,13 @@ export default function TvCast({
   getCanvas,
   score,
   className,
+  onOpenChange,
 }: {
   getCanvas: () => HTMLCanvasElement | null;
   score: TvScore | null;
   className?: string;
+  /** la partita va in pausa mentre il pannello è aperto */
+  onOpenChange?: (open: boolean) => void;
 }) {
   const [open, setOpen] = useState(false);
   const [code, setCode] = useState("");
@@ -35,6 +38,11 @@ export default function TvCast({
     try { setCode(localStorage.getItem(KEY) ?? ""); } catch { /* ignora */ }
     return () => peerRef.current?.destroy();
   }, []);
+
+  useEffect(() => {
+    onOpenChange?.(open);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open]);
 
   useEffect(() => {
     if (st === "live" && connRef.current?.open && score) connRef.current.send(score);

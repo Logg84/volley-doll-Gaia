@@ -42,12 +42,12 @@ const damp = (cur: number, target: number, lam: number, dt: number) =>
 export const MOTION_CFG = {
   freshMs: 900, // oltre: posa considerata persa
   // laterale (unità immagine 0..1)
-  latDead: 0.045,
-  latFull: 0.17,
+  latDead: 0.06, // oltre il tremolio della posa: da fermi non si deve camminare
+  latFull: 0.18,
   // profondità
   depthW: 4.2, // peso del rapporto larghezza spalle
   depthHip: 2.2, // peso dell'abbassamento dei fianchi nel fotogramma
-  depthDead: 0.14,
+  depthDead: 0.2,
   depthFull: 1.0,
   mzWidthCap: 0.55, // un mezzo giro non deve sembrare una fuga in fondo campo
   // conferma gesti
@@ -134,6 +134,7 @@ export class MotionGestures {
   private calibStart = -1;
   private rough = false;
 
+  private rebaseAt = 0;
   private smx = 0;
   private smz = 0;
   private lastNow = -1;
@@ -190,6 +191,11 @@ export class MotionGestures {
   /** Ultima posa ricevuta (grezza, non specchiata) — per disegnare lo scheletro */
   pose(): Lm[] | null {
     return this.lms;
+  }
+
+  /** Ricentra il neutro sulla posizione attuale (a ogni nuovo punto), dopo una breve attesa. */
+  rebase(now: number) {
+    this.rebaseAt = now + 700;
   }
 
   recalibrate() {
@@ -255,6 +261,12 @@ export class MotionGestures {
     }
 
     // ---------------- tracking ----------------
+    if (this.rebaseAt && now >= this.rebaseAt) {
+      this.rebaseAt = 0;
+      this.neutral = { hipX: f.hipX, hipY: f.hipY, shW: f.shW };
+      this.smx = 0;
+      this.smz = 0;
+    }
     const n = this.neutral!;
     const rawLat = f.hipX - n.hipX;
     const hipPart = clamp(f.hipY - n.hipY, -0.25, 0.3) * MOTION_CFG.depthHip; // >0 = più vicino
