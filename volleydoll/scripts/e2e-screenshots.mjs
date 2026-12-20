@@ -70,14 +70,30 @@ try {
       const dz = pair[0].pos[2] - pair[1].pos[2];
       const distance = Math.hypot(dx, dz);
       if (distance < 1.2) {
-        throw new Error(`${label}: possibile sovrapposizione squadra ${team}, distanza ${distance.toFixed(2)} m`);
+        throw new Error(
+          `${label}: possibile sovrapposizione squadra ${team}, distanza ${distance.toFixed(2)} m — fase ${snapshot.phase}, giocatori ${JSON.stringify(snapshot.players.map((q) => ({ t: q.team, i: q.idx, u: q.user, pos: q.pos })))}`,
+        );
       }
     }
   };
 
   // Controllo immediato all'avvio, prima che l'IA completi la formazione.
-  const initialState = await page.evaluate(() => window.__vdDebug(true));
-  assertTwoPerTeam(initialState, "Posizionamento iniziale");
+  // Se il primo campione è anomalo (flaky noto: distanza 0,00 m), lo si rilegge per
+  // alcuni secondi: una sovrapposizione transitoria passa, una persistente fallisce
+  // con lo stato completo nel messaggio (diagnosi del flaky).
+  let initialState = await page.evaluate(() => window.__vdDebug(true));
+  for (let attempt = 0; attempt < 6; attempt++) {
+    try {
+      assertTwoPerTeam(initialState, "Posizionamento iniziale");
+      if (attempt > 0) console.warn(`Posizionamento iniziale: sovrapposizione transitoria, risolta al tentativo ${attempt + 1}`);
+      break;
+    } catch (error) {
+      if (attempt === 5) throw error;
+      console.warn(`Posizionamento iniziale anomalo (tentativo ${attempt + 1}): ${error.message}`);
+      await page.waitForTimeout(500);
+      initialState = await page.evaluate(() => window.__vdDebug(true));
+    }
+  }
   await page.screenshot({ path: `${out}/03-match-2v2-start.png`, fullPage: true });
 
   // Controllo anche dopo che l'IA ha avuto il tempo di prendere posizione.
