@@ -10,8 +10,8 @@ export const CAM_BASE = {
   refAspect: 16 / 9,
   backOffset: 7.0, // distanza della camera dalla linea di fondo
   height: 6.6, // quota minima della camera
-  maxFov: 95, // oltre, la distorsione prospettica diventa fastidiosa
-  needHalfWidth: 6.2, // semi-larghezza da tenere visibile alla linea di fondo (campo 4,5 + margine)
+  maxFov: 80, // oltre, la distorsione prospettica diventa fastidiosa e i giocatori rimpiccioliscono
+  needHalfWidth: 3.4, // semi-larghezza da tenere visibile alla linea di fondo: in verticale la camera segue la giocatrice, quindi si privilegia la dimensione dei giocatori alla vista di tutto il campo
 };
 
 export interface CamFit {
@@ -35,5 +35,5 @@ export function fitCamera(aspect: number): CamFit {
     halfAtBase >= CAM_BASE.needHalfWidth
       ? 0
       : CAM_BASE.needHalfWidth / (Math.tan(rad(fov / 2)) * a) - CAM_BASE.backOffset;
-  return { fov, dolly, lift: dolly * 0.5 };
+  return { fov, dolly, lift: dolly * 0.4 };
 }
