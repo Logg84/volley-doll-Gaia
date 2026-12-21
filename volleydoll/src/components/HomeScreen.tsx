@@ -84,6 +84,7 @@ export default function HomeScreen() {
           Regole FIVB: set a 25 punti (tie-break a 15), best of 5, rally point, cambio campo tra i
           set. Nelle partite 1vs1 il doppio tocco è concesso.
         </p>
+        <p className="muted" style={{ marginTop: 6, fontSize: 11, opacity: 0.6 }}>Versione {process.env.NEXT_PUBLIC_BUILD}</p>
       </div>
     </div>
   );
