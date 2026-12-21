@@ -8,6 +8,10 @@ export class InputSystem {
   moveZ = 0;
   // joystick touch (ha priorità se attivo)
   touchActive = false;
+  // Camera: posizione laterale desiderata (-1..1 = bordo sinistro..destro del campo, visivo).
+  // Se non è null la giocatrice VA in quel punto e SI FERMA (controllo di posizione, non joystick);
+  // la profondità è assistita dal motore.
+  lateralTarget: number | null = null;
   // incrementato dal motore a ogni nuovo punto: la camera ricentra il suo "neutro"
   recenterTick = 0;
   touchX = 0;
@@ -84,6 +88,7 @@ export class InputSystem {
     this.moveX = 0;
     this.moveZ = 0;
     this.touchActive = false;
+    this.lateralTarget = null;
     this.touchX = 0;
     this.touchY = 0;
   };

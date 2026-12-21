@@ -487,7 +487,8 @@ export class GameEngine {
   private handleUserInput(dt: number) {
     const u = this.userEntity;
     if (!u || this.rules.phase === "match-end") return;
-    const move = this.input.getMove();
+    const move = { ...this.input.getMove() };
+    if (this.input.lateralTarget !== null) this.camAssistedMove(u, move);
     const dir = this.userWorldDir(move.x, move.z);
     u.aiMoveVec.set(dir.x, dir.z);
 
@@ -521,6 +522,32 @@ export class GameEngine {
       if (this.input.consume(a)) this.handleAction(u, a);
     }
     this.input.endFrame();
+  }
+
+  /**
+   * Controllo da camera: la posizione laterale è quella chiesta dal corpo (si va lì e ci si
+   * ferma, senza uscire dal campo); in profondità la giocatrice si posiziona da sola sulla
+   * palla in arrivo e altrimenti torna in posizione base.
+   */
+  private camAssistedMove(u: PlayerEntity, move: { x: number; z: number }) {
+    const ad = this.attackDir(0);
+    const right = this.userWorldDir(1, 0);
+    // laterale (asse destra-visiva)
+    const cur = u.pos.x * right.x + u.pos.z * right.z;
+    const errX = (this.input.lateralTarget as number) * COURT.halfWidth * 0.95 - cur;
+    move.x = Math.abs(errX) < 0.2 ? 0 : clamp(errX * 1.8, -1, 1);
+    // profondità assistita
+    const side = this.teamSide[0];
+    let targetZ = side * (COURT.halfLength - 2);
+    if (this.rules.phase === "rally" && !this.ball.dead) {
+      const land = predictLandingDrag(this.ball.pos, this.ball.vel);
+      const iTouchedLast = this.ball.lastTouchTeam === 0 && this.ball.lastTouchPlayerIdx === u.teamIdx;
+      if (land && Math.sign(land.point.z) === side && !iTouchedLast) {
+        targetZ = side * clamp(Math.abs(land.point.z), 1.2, COURT.halfLength + 1.2);
+      }
+    }
+    const errZ = (targetZ - u.pos.z) * ad.z; // positivo = verso la rete
+    move.z = Math.abs(errZ) < 0.25 ? 0 : clamp(errZ * 1.5, -1, 1);
   }
 
   private userWorldDir(ix: number, iz: number) {
