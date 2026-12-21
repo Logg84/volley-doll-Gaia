@@ -26,6 +26,7 @@ export type MotionPhase = "wait" | "calibrating" | "tracking" | "lost";
 export interface MotionResult {
   phase: MotionPhase;
   mx: number; // -1..1, destra visiva (corpo a sinistra dell'utente = negativo)
+  px: number; // -1..1 posizione laterale desiderata (destra visiva positiva): proporzionale allo spostamento
   mz: number; // -1..1, avanti verso la rete (corpo vicino alla telecamera = positivo)
   holdJump: boolean; // braccia in alto aperte (salto tenuto / carica battuta)
   press: ActionKey[]; // bordi di gesto di QUESTO update (escluso il salto)
@@ -42,6 +43,9 @@ const damp = (cur: number, target: number, lam: number, dt: number) =>
 export const MOTION_CFG = {
   freshMs: 900, // oltre: posa considerata persa
   // laterale (unità immagine 0..1)
+  posDead: 0.035, // sotto: nessun target (tremolio)
+  posFull: 0.17, // spostamento che porta la giocatrice al bordo del campo
+  posLambda: 7,
   latDead: 0.06, // oltre il tremolio della posa: da fermi non si deve camminare
   latFull: 0.18,
   // profondità
@@ -136,6 +140,7 @@ export class MotionGestures {
 
   private rebaseAt = 0;
   private smx = 0;
+  private spx = 0;
   private smz = 0;
   private lastNow = -1;
 
@@ -224,6 +229,7 @@ export class MotionGestures {
       this.lowStable = false;
       this.phase = this.neutral || this.calibBuf.length ? "lost" : "wait";
       this.smx = damp(this.smx, 0, MOTION_CFG.decayLambda, dt);
+      this.spx = damp(this.spx, 0, MOTION_CFG.decayLambda, dt);
       this.smz = damp(this.smz, 0, MOTION_CFG.decayLambda, dt);
       return this.result(0);
     }
@@ -256,6 +262,7 @@ export class MotionGestures {
         this.phase = "tracking";
       }
       this.smx = damp(this.smx, 0, MOTION_CFG.decayLambda, dt);
+      this.spx = damp(this.spx, 0, MOTION_CFG.decayLambda, dt);
       this.smz = damp(this.smz, 0, MOTION_CFG.decayLambda, dt);
       return this.result(calibPct);
     }
@@ -266,6 +273,7 @@ export class MotionGestures {
       this.neutral = { hipX: f.hipX, hipY: f.hipY, shW: f.shW };
       this.smx = 0;
       this.smz = 0;
+      this.spx = 0;
     }
     const n = this.neutral!;
     const rawLat = f.hipX - n.hipX;
@@ -286,6 +294,9 @@ export class MotionGestures {
     // rawLat > 0 = fianchi a destra nell'immagine grezza = utente alla SUA sinistra → mx < 0
     this.smx = damp(this.smx, -Math.sign(rawLat) * latVal, MOTION_CFG.outLambda, dt);
     this.smz = damp(this.smz, targetMz, MOTION_CFG.outLambda, dt);
+    // controllo di posizione: ~0,17 di larghezza fotogramma (≈35 cm) = bordo campo
+    const posVal = ramp(Math.abs(rawLat), MOTION_CFG.posDead, MOTION_CFG.posFull);
+    this.spx = damp(this.spx, -Math.sign(rawLat) * posVal, MOTION_CFG.posLambda, dt);
 
     // derita lenta del neutro quando si è fermi in zona morta
     if (Math.abs(rawLat) < MOTION_CFG.latDead * 0.9 && Math.abs(depthRaw) < MOTION_CFG.depthDead * 0.9) {
@@ -423,6 +434,7 @@ export class MotionGestures {
     return {
       phase: this.phase,
       mx: clamp(this.smx, -1, 1),
+      px: clamp(this.spx, -1, 1),
       mz: clamp(this.smz, -1, 1),
       holdJump: this.holdJump,
       press: this.pressQueue.slice(),

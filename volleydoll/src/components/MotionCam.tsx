@@ -67,8 +67,14 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
 
   // ---- applica il risultato del gestore all'input del motore ----
   const applyInput = (r: MotionResult) => {
-    if (r.phase === "tracking") input.setTouchMove(r.mx, r.mz, true);
-    else input.setTouchMove(0, 0, false);
+    if (r.phase === "tracking") {
+      // posizione laterale proporzionale allo spostamento; profondità assistita dal motore
+      input.setTouchMove(0, 0, true);
+      input.lateralTarget = r.px;
+    } else {
+      input.setTouchMove(0, 0, false);
+      input.lateralTarget = null;
+    }
     // salto tenuto: braccia in alto aperte (preme una volta, resta premuto)
     if (r.holdJump && !heldJumpRef.current) {
       input.touchPress("jump");
@@ -93,6 +99,7 @@ export default function MotionCam({ input, onClose }: { input: InputSystem; onCl
     }
     heldJumpRef.current = false;
     input.setTouchMove(0, 0, false);
+    input.lateralTarget = null;
   };
 
   // ---- ciclo: rileva posa → aggiorna gestore → applica input ----

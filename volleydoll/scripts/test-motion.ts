@@ -416,4 +416,24 @@ console.log(failures ? `\n${failures} TESTI FALLITI` : "\nTUTTI I TEST MOTION PA
   ok("11c) nuovo punto: neutro ricentrato, mx ≈ 0", Math.abs(still.mx) < 0.05, `mx=${still.mx.toFixed(3)}`);
 }
 
+// 12) controllo di posizione: lo spostamento è proporzionale e si FERMA (niente deriva)
+{
+  const g = new MotionGestures();
+  const c = new Clock(g);
+  c.set(person());
+  c.advance(1500);
+  c.set(shiftedX(person(), -0.085)); // metà corsa verso destra visiva
+  const half = c.advance(900);
+  ok("12a) mezzo spostamento: posizione ≈ metà campo a destra", half.px > 0.35 && half.px < 0.65, `px=${half.px.toFixed(2)}`);
+  c.advance(4000); // resta lì per 4 s: la posizione richiesta NON cresce
+  const later = c.advance(100);
+  ok("12b) fermo nella nuova posizione: px costante", Math.abs(later.px - half.px) < 0.05, `px=${later.px.toFixed(2)}`);
+  c.set(shiftedX(person(), -0.4)); // molto oltre: satura al bordo, non oltre
+  const sat = c.advance(1000);
+  ok("12c) oltre il bordo: px ≤ 1", sat.px <= 1 && sat.px > 0.9, `px=${sat.px.toFixed(2)}`);
+  c.set(person());
+  const back = c.advance(1200);
+  ok("12d) ritorno al centro: px ≈ 0", Math.abs(back.px) < 0.08, `px=${back.px.toFixed(2)}`);
+}
+
 process.exit(failures ? 1 : 0);
